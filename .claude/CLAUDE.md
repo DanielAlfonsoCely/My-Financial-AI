@@ -24,7 +24,7 @@ componentes nativos). No usa marca, logo ni assets de MonAi.
   (v3 onboarding, v4 cuentas y transferencias, v5 inversiones).
 - **Pruebas:** `jest-expo` (`npm test`), ESLint (`npm run lint`) y CI en GitHub Actions. La capa de datos se prueba
   contra SQLite real en memoria con `src/test/sqlite.ts` (`openTestDatabase()`), sin simular consultas.
-- Fuente actual Nunito (se cambia a Figtree + Bricolage Grotesque en el bloque A). Íconos: Feather (`@expo/vector-icons`).
+- Fuentes Figtree (interfaz) + Bricolage Grotesque (cifras y títulos, `weight="extrabold"`). Íconos: Feather (`@expo/vector-icons`).
 - `react-dom` fijado en `19.3.0` por un conflicto de peer deps con react 19.3.0.
 
 ### Cómo se prueba (preferencia de Daniel: QR, sin Android Studio)
@@ -36,7 +36,7 @@ componentes nativos). No usa marca, logo ni assets de MonAi.
 
 ## Estado
 
-Ver `docs/estado.md` (se actualiza al cerrar cada tarea). Resumen al 10 nov 2026:
+Ver `docs/estado.md` (se actualiza al cerrar cada tarea). Resumen al 14 nov 2026:
 
 - `main`: Fase 1 (PR #1). APK de prueba v0.1.0 en la rama `apk-builds`.
 - **`rediseno-v2-seguridad`** (sin PR): inicio v2, bloqueo con PIN y huella, panel de cuentas como **maqueta
@@ -49,7 +49,10 @@ Ver `docs/estado.md` (se actualiza al cerrar cada tarea). Resumen al 10 nov 2026
 - **`arreglos-presupuestos-cuentas`** (subida, sin PR): categorías ocultas con movimientos, colores de la vista agrupada.
 - **`bloque-d-inversiones`** (sale de la anterior, subida, sin PR): bloque D sin el importador de XTB (falta el
   reporte real), migración v5, respaldo formato 4.
-- Siguiente: importador de XTB cuando Daniel mande un reporte, y el bloque A de `docs/plan.md`.
+- **`bloque-a-identidad`** (sale de la anterior, sin subir, sin PR): bloque A sin logo ni nombre (esperan a Daniel)
+  y sin tema oscuro.
+- Siguiente: probar A–D en el A34, logo y nombre, importador de XTB (con el Excel de la **web** de xStation:
+  el celular no exporta posiciones abiertas) y la Fase 3 cuando Daniel mande ejemplos de notificaciones.
 - Pendiente de probar en el A34: deslizar entre paneles, huella, cursor del monto, espacio del teclado, voz con clave
   real, MIME `audio/m4a` en la Interactions API.
 
@@ -75,6 +78,7 @@ app/tags.tsx · recurring.tsx · lists.tsx · list-edit.tsx
 app/ai-rules.tsx       Mejoras de IA (correcciones recordadas)
 app/ai.tsx             Clave y modelo de Gemini
 app/security.tsx       PIN, huella y tiempo de bloqueo
+app/appearance.tsx     Tema (solo claro por ahora) y color de la app (lila / azul)
 src/db/                investments (instrumentos, operaciones, caché de precios y TRM, portafolio, cuentas valoradas),
                        types, migrations (v1–v5), seed (15 categorías cat-*, lista list-personal), repo (consultas,
                        cola de escrituras, saveTransaction, budgetAlertFor, loadCategoryChoices, cuentas, grupos y saldos)
@@ -87,10 +91,11 @@ src/prices/            types (PriceProvider), yahoo, fallbacks (Finnhub, Twelve 
 src/security/LockProvider.tsx
 src/components/        AppText, CategoryBars, TransactionRow, AmountInput, NumPad, PinPad, Sheet, PopoverMenu,
                        Pager, SettingsRow, ScreenHeader, PillButton, CategoryChips, CategoryGrid, TagEditor,
-                       ThresholdSlider, ToastHost, IconButton, LoadError, AccountChips, LineChart (react-native-svg)
+                       ThresholdSlider, ToastHost, IconButton, LoadError, AccountChips, LineChart (react-native-svg),
+                       AccentProvider (useAccent), ConfirmHost, Toggle, MonthGrid, DateSheet
 src/components/home/   PeriodStrip, RangeSheet, DefaultPeriodSheet, SearchBar
 src/components/accounts/AccountsPanel.tsx   Panel de cuentas real (general/agrupada, activos y pasivos)
-src/lib/               money, dates, period, recurrence, tags, text, csv, backup, security, events, toast, budgetAlert,
+src/lib/               confirm, money, dates, period, recurrence, tags, text, csv, backup, security, events, toast, budgetAlert,
                        accounts (resumen, grupos, efecto de un movimiento en un saldo),
                        portfolio (lotes FIFO, valor, serie del gráfico, conversión de moneda)
 src/dev/seed.ts        Poblar y borrar datos de prueba (tabla `dev_seed`)
@@ -164,8 +169,9 @@ src/theme.ts           Colores, paleta pastel de categorías, fuentes, radios
   marca (el verde solo significa ingreso). Gasto pasa a un rojo propio (`#C2395A`), separado del color de marca.
 - Las categorías siguen con su paleta pastel de 16 colores elegible por el usuario.
 - Botón principal: fondo del acento con texto oscuro. Tipografía Figtree (interfaz) + Bricolage Grotesque (cifras).
-- **Sin componentes nativos a la vista:** calendario propio (reutilizar la cuadrícula de `RangeSheet`), confirmaciones
-  propias en vez de `Alert.alert`, interruptor propio en vez de `Switch`.
+- **Sin componentes nativos a la vista:** `DateSheet` (calendario propio), `confirm()` / `notice()` de
+  `src/lib/confirm.ts` en vez de `Alert.alert` (errores con `showToast`), `Toggle` en vez de `Switch`. El color de la
+  app nunca va en un `StyleSheet`: se lee con `useAccent()` y se pone en línea.
 - **Sin hora en los movimientos:** solo el día. La hora de registro (`created_at`) se ve únicamente en el desplegable
   "Más información". (En compras de bolsa sí va día y hora de la orden.)
 - Pantalla nueva **Apariencia**: tema y color de la app.
@@ -204,14 +210,14 @@ para **cómo funciona** cada pantalla. Para **cómo se ve**, gana el plan y el m
 | Fases 2 y 4 | Voz + IA, chat, presupuestos, categorías, etiquetas, recurrentes, listas, acumulado | ✅ en `rediseno-v2-seguridad` (falta probar en el A34) |
 | B | Auditoría: 15 puntos (migración v3, cola de escrituras, tests, lint, CI) | ✅ en `bloque-b-auditoria` (falta probar en el A34) |
 | C | Cuentas reales: grupos, vistas, activos/pasivos, transferencias (migración v4) | ✅ en `bloque-c-cuentas` (falta probar en el A34) |
-| A | Identidad (solo piel) | Diseñado, **siguiente** |
+| A | Identidad (solo piel) | ✅ en `bloque-a-identidad` salvo logo/nombre y tema oscuro (falta probar en el A34) |
 | D | Inversiones (migración v5): operaciones, precios gratis, gráfico | ✅ en `bloque-d-inversiones`, **falta el importador de XTB** (necesita un reporte real) |
 | E | Datos de prueba (dev) | ✅ con cuentas e inversiones |
 | Fase 3 | Notificaciones y SMS (Wallet, Davivienda, Nu, Nequi), automático o con confirmación, de-duplicación | Futuro |
 | Fase 5 | Widget, OCR de recibos (ML Kit), "Compartir con la app" | Futuro |
 | Futuro | Correos, sincronización (Supabase), listas compartidas, multimoneda | — |
 
-Orden: una rama y un PR por bloque, B (hecho) → C (hecho) → D (hecho salvo el importador) → A.
+Orden: una rama y un PR por bloque, B (hecho) → C (hecho) → D (hecho salvo el importador) → A (hecho salvo logo).
 
 ### De-duplicación (Fase 3, requisito clave)
 

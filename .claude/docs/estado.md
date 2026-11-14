@@ -8,13 +8,27 @@ Actualizar al cerrar cada tarea: qué se hizo, en qué rama/PR y qué quedó pen
 |---|---|---|---|
 | B | Auditoría (15 puntos de `plan.md` B), migración v3, tests, lint y CI | ✅ Hecho, falta probar en el A34 | en `main` (PR #3) |
 | C | Cuentas reales con grupos, vista general/agrupada, activos/pasivos, transferencias (migración v4) | ✅ Hecho, falta probar en el A34 | en `main` (PR #4) |
-| A | Identidad (solo piel): acento lila/azul, Figtree + Bricolage, sin componentes nativos, sin hora en movimientos, Apariencia | Diseñado, **siguiente** | — |
+| A | Identidad (solo piel): acento lila/azul, Figtree + Bricolage, sin componentes nativos, sin hora en movimientos, Apariencia | ✅ Hecho salvo logo y nombre (esperan a Daniel) y tema oscuro; falta probar en el A34 | `bloque-a-identidad` (sale de `bloque-d-inversiones`, sin subir) |
 | D | Inversiones: operaciones, precios gratis, gráfico (migración v5) | ✅ Hecho salvo el importador de XTB (falta el reporte real); falta probar en el A34 | `bloque-d-inversiones` (subida, sin PR) |
 | E | Botón de datos de prueba (solo `__DEV__`) | ✅ Con cuentas e inversiones | `bloque-d-inversiones` |
 
 ## Pendiente de Daniel
 
-- Confirmar el nombre "Cauce" y el logo (o elegir otro).
+- Confirmar el nombre "Cauce" y el logo (o elegir otro): con eso se regeneran el ícono y el splash y se cambia
+  el nombre en `app.json`, Configuración y la pantalla de bloqueo.
+- **XTB:** el reporte de posiciones **abiertas** solo sale desde la **web** de xStation (Historial → Órdenes o
+  Posiciones abiertas → Exportar, Excel). El celular solo exporta las cerradas. Mientras tanto, registrar a mano.
+- **Notificaciones (Fase 3):** mandar ejemplos reales de notificaciones y SMS de Davivienda, Nu, Nequi y Wallet.
+- **Bloque A en el A34:**
+  - Letra Figtree en todo y cifras grandes en Bricolage; nada en Nunito.
+  - Configuración → Apariencia: cambiar Lila ↔ Azul y ver que botones, micrófono, chat, voz y calendario cambian
+    al instante. El rojo de gasto no cambia.
+  - Hoja de movimiento: tocar la fecha abre el calendario propio (Hoy, Ayer, puntos en días con movimientos, no deja
+    días futuros). Al editar uno, "Más información" muestra registrado y origen.
+  - Registrar una compra en XTB: el calendario pide también la hora (24 h).
+  - Borrar algo (movimiento, categoría, etiqueta, cuenta): sale la confirmación propia, no la de Android.
+  - Interruptores de Configuración, Seguridad y Presupuestos: el propio, lila.
+  - Con letra grande del sistema: botones de las confirmaciones y el calendario.
 - **Mandar un reporte real exportado de XTB** (xStation → Historial de cuenta → Exportar) para escribir el
   importador: es lo único que falta del bloque D.
 - **Bloque D en el A34** (exportar un respaldo JSON antes):
@@ -44,6 +58,39 @@ Actualizar al cerrar cada tarea: qué se hizo, en qué rama/PR y qué quedó pen
   - "Borrar datos de prueba" y confirmar que todo vuelve a como estaba.
 
 ## Bitácora
+
+### 2026-11-14 · Bloque A (identidad), rama `bloque-a-identidad`
+
+Sale de `bloque-d-inversiones`. Verificación: `tsc` limpio, lint sin errores (69 avisos, los mismos de antes),
+221 tests en verde, `expo-doctor` 20/20 y el bundle de Android compila. **No se probó en el celular.**
+
+Qué quedó:
+- **Tokens** de `plan.md` A1 en `src/theme.ts`: neutros nuevos, gasto en rojo propio (`#C2395A`), ingreso
+  `#1F7F68`, radios más grandes. `colors.accent` ya no existe: el color de la app sale de `useAccent()`.
+- **Color de la app elegible** (lila por defecto o azul, setting `accent`) con `AccentProvider`; se repinta al
+  momento. La pantalla de bloqueo queda en lila (está fuera de la base de datos).
+- **Fuentes:** Figtree (interfaz) y Bricolage Grotesque (cifras y títulos, clave `extrabold`). Se quitó Nunito.
+- **Nada nativo a la vista:** `confirm()` / `notice()` (`src/lib/confirm.ts` + `ConfirmHost`) en vez de los 24
+  `Alert.alert` (los de error pasaron a `showToast`); `Toggle` en vez de `Switch`; `DateSheet` (sobre `MonthGrid`,
+  la cuadrícula que ahora comparte con `RangeSheet`) en vez del selector de Android, con hora para las órdenes del
+  bróker. Se quitó `@react-native-community/datetimepicker` de `package.json` y `app.json`.
+- **Gasto vs marca:** lo que era coral de gasto pasó a `expense`; micrófono, chat, voz, umbral, ✓ de presupuesto y
+  botones principales al color de la app con texto Tinta. Degradado de voz `[accentDeep, accent]`, bienvenida
+  `[accentSoft, accent]`. Etiquetas en `accentSoft` + `accentDeep`. Grises sueltos a tokens. Sin sombra en los
+  botones redondos.
+- **"Más información"** en la hoja de movimiento al editar: hora de registro (`created_at`) y origen. Los
+  movimientos siguen sin hora; las órdenes del bróker sí la tienen.
+- **Mejoras de IA:** ✕ visible por fila.
+- **Apariencia** (Configuración → Más): tema (solo Claro por ahora) y color Lila / Azul, con la paleta de categorías.
+- `listActiveDays` en el repo para los puntos del calendario. Parches de Expo alineados (expo 58.0.25, expo-sqlite
+  58.0.17).
+
+Falta del bloque:
+- **Logo, ícono, splash y nombre**: esperan a que Daniel confirme "Cauce".
+- **Tema oscuro** y "Sistema": deshabilitados en Apariencia.
+- Limpiar los avisos de lint del React Compiler pantalla por pantalla (deuda del bloque B).
+- Las demás pantallas conservan su geometría: solo cambiaron fuente, colores, radios y botones. Comparar con el
+  mockup en el celular y ajustar lo que se vea raro.
 
 ### 2026-11-11 · Bloque D (inversiones), rama `bloque-d-inversiones`
 
