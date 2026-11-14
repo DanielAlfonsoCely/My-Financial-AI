@@ -3,10 +3,9 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { startOfDay } from '../lib/dates';
 import { monthTitle } from '../lib/period';
-import { colors } from '../theme';
-import { useAccent } from './AccentProvider';
 import { AppText } from './AppText';
 import { IconButton } from './IconButton';
+import { useTheme } from './ThemeProvider';
 
 const WEEKDAYS = ['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB', 'DOM'];
 
@@ -25,7 +24,7 @@ interface Props {
 
 /** The app's month calendar (Monday first), shared by the range picker and the single-day picker. */
 export function MonthGrid({ month, onMonthChange, isSelected, onPick, maxDay, marked }: Props) {
-  const { accent, accentDeep } = useAccent();
+  const { colors, accent, accentDeep } = useTheme();
   const today = startOfDay(new Date()).getTime();
 
   const cells = useMemo(() => {
@@ -93,11 +92,11 @@ export function MonthGrid({ month, onMonthChange, isSelected, onPick, maxDay, ma
                 <AppText
                   weight={selected || isToday ? 'bold' : 'semibold'}
                   size={16}
-                  color={future ? colors.textFaint : isToday && !selected ? accentDeep : colors.text}
+                  color={future ? colors.textFaint : selected ? colors.ink : isToday ? accentDeep : colors.text}
                 >
                   {new Date(day).getDate()}
                 </AppText>
-                <View style={[styles.dot, dot && { backgroundColor: selected ? colors.text : accentDeep }]} />
+                <View style={[styles.dot, dot && { backgroundColor: selected ? colors.ink : accentDeep }]} />
               </View>
             </Pressable>
           );

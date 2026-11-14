@@ -1,8 +1,8 @@
 import { StyleSheet, View } from 'react-native';
 
-import { colors } from '../theme';
 import { AppText } from './AppText';
 import { PillButton } from './PillButton';
+import { useTheme } from './ThemeProvider';
 
 interface Props {
   onRetry: () => void;
@@ -11,6 +11,7 @@ interface Props {
 
 /** Shown when a screen could not read its data, instead of leaving it empty without a word. */
 export function LoadError({ onRetry, message = 'No se pudieron cargar tus datos.' }: Props) {
+  const { colors } = useTheme();
   return (
     <View style={styles.box} accessibilityRole="alert">
       <AppText size={26}>😵‍💫</AppText>

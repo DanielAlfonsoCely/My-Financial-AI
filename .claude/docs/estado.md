@@ -8,7 +8,7 @@ Actualizar al cerrar cada tarea: qué se hizo, en qué rama/PR y qué quedó pen
 |---|---|---|---|
 | B | Auditoría (15 puntos de `plan.md` B), migración v3, tests, lint y CI | ✅ Hecho, falta probar en el A34 | en `main` (PR #3) |
 | C | Cuentas reales con grupos, vista general/agrupada, activos/pasivos, transferencias (migración v4) | ✅ Hecho, falta probar en el A34 | en `main` (PR #4) |
-| A | Identidad (solo piel): acento lila/azul, Figtree + Bricolage, sin componentes nativos, sin hora en movimientos, Apariencia | ✅ Hecho salvo logo y nombre (esperan a Daniel) y tema oscuro; falta probar en el A34 | `bloque-a-identidad` (sale de `bloque-d-inversiones`, sin subir) |
+| A | Identidad (solo piel): acento lila/azul, Figtree + Bricolage, sin componentes nativos, sin hora en movimientos, Apariencia | ✅ Hecho (con tema oscuro) salvo logo y nombre (esperan a Daniel); falta probar en el A34 | `bloque-a-identidad` (sale de `bloque-d-inversiones`, sin subir) |
 | D | Inversiones: operaciones, precios gratis, gráfico (migración v5) | ✅ Hecho salvo el importador de XTB (falta el reporte real); falta probar en el A34 | `bloque-d-inversiones` (subida, sin PR) |
 | E | Botón de datos de prueba (solo `__DEV__`) | ✅ Con cuentas e inversiones | `bloque-d-inversiones` |
 
@@ -29,6 +29,9 @@ Actualizar al cerrar cada tarea: qué se hizo, en qué rama/PR y qué quedó pen
   - Borrar algo (movimiento, categoría, etiqueta, cuenta): sale la confirmación propia, no la de Android.
   - Interruptores de Configuración, Seguridad y Presupuestos: el propio, lila.
   - Con letra grande del sistema: botones de las confirmaciones y el calendario.
+  - **Tema oscuro:** Apariencia → Oscuro, y luego Sistema cambiando el modo del celular con la app abierta.
+    Recorrer inicio, panel de cuentas, hoja de movimiento, calendario, voz, chat, Configuración, inversiones y la
+    bienvenida: que nada quede blanco ni con texto ilegible. El bloqueo con PIN sigue al celular, no a Apariencia.
 - **Mandar un reporte real exportado de XTB** (xStation → Historial de cuenta → Exportar) para escribir el
   importador: es lo único que falta del bloque D.
 - **Bloque D en el A34** (exportar un respaldo JSON antes):
@@ -58,6 +61,26 @@ Actualizar al cerrar cada tarea: qué se hizo, en qué rama/PR y qué quedó pen
   - "Borrar datos de prueba" y confirmar que todo vuelve a como estaba.
 
 ## Bitácora
+
+### 2026-11-14 · Tema oscuro, rama `bloque-a-identidad`
+
+Verificación: `tsc` limpio, lint sin errores (69 avisos), 221 tests en verde y el bundle de Android compila.
+`expo-doctor` 19/20: falló solo la consulta en línea a React Native Directory ("unexpected server response"); las
+dependencias no cambiaron desde el 20/20 de la mañana. **No se probó en el celular.**
+
+- **Paleta oscura** (`darkColors` en `src/theme.ts`) y variantes oscuras de `accentSoft` / `accentDeep`. El pastel
+  del color de la app es el mismo en los dos temas.
+- **`ThemeProvider`** (reemplaza a `AccentProvider`): setting `theme` (`system` por defecto, `light`, `dark`) y
+  `accent`. Con "Sistema" sigue al celular en vivo (`useColorScheme`, `userInterfaceStyle: automatic` en `app.json`).
+- **Todos los estilos** pasaron a `makeStyles((colors) => ({ ... }))` + `useStyles()`, y los colores en JSX a
+  `useTheme().colors`. Ya no existe un `colors` estático.
+- Colores nuevos: `ink` (Tinta, igual en los dos temas) para texto sobre el color de la app y sobre pastel, y
+  `onText` para lo que va encima de un relleno `text`, gasto o ingreso.
+- La pantalla de voz guarda su degradado del tema claro en los dos temas, para que el texto blanco se lea.
+- La barra de estado cambia con el tema. **Apariencia:** Sistema / Claro / Oscuro activos.
+
+Queda: el bloqueo con PIN se pinta antes de abrir la base, así que sigue al celular y no a lo elegido en
+Apariencia. El splash y el ícono siguen claros.
 
 ### 2026-11-14 · Bloque A (identidad), rama `bloque-a-identidad`
 

@@ -2,9 +2,9 @@ import { type ReactNode, useEffect, useRef } from 'react';
 import { Animated, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors } from '../theme';
 import { AppText } from './AppText';
 import { IconButton } from './IconButton';
+import { makeStyles, useTheme } from './ThemeProvider';
 
 interface Props {
   visible: boolean;
@@ -18,6 +18,8 @@ interface Props {
 
 /** Bottom sheet with big rounded corners and a ✕ in a white circle (no shadow: the contrast is surface vs background). */
 export function Sheet({ visible, onClose, title, subtitle, closeOnLeft, children }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const slide = useRef(new Animated.Value(1)).current;
 
@@ -67,7 +69,7 @@ export function Sheet({ visible, onClose, title, subtitle, closeOnLeft, children
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   backdrop: {
     ...StyleSheet.absoluteFill,
     backgroundColor: colors.backdrop,
@@ -114,4 +116,4 @@ const styles = StyleSheet.create({
     height: 44,
     borderRadius: 22,
   },
-});
+}));

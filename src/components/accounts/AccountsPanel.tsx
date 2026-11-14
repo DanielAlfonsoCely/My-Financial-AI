@@ -4,7 +4,7 @@
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { listValuedAccounts, type ValuedAccount } from '../../db/investments';
@@ -23,12 +23,12 @@ import {
 } from '../../lib/accounts';
 import { DEFAULT_CURRENCY, formatAmount, formatCompact, formatMoney } from '../../lib/money';
 import { formatPercent } from '../../lib/portfolio';
-import { categoryPalette, colors, radius } from '../../theme';
+import { categoryPalette, radius } from '../../theme';
 import { AppText } from '../AppText';
 import { IconButton } from '../IconButton';
 import { LoadError } from '../LoadError';
 import { PillButton } from '../PillButton';
-import { useAccent } from '../AccentProvider';
+import { makeStyles, useTheme } from '../ThemeProvider';
 
 const MAX_HEIGHT = 200;
 const MIN_HEIGHT = 70;
@@ -44,8 +44,8 @@ const newAccount = (params: { groupId?: string; type?: string } = {}) => router.
 /** One pastel per group, by its position, so the grouped chart is as readable as the general one. */
 const GROUP_COLORS = [4, 6, 5, 2, 1, 9, 11, 12, 0, 3].map((i) => categoryPalette[i]);
 const INVESTMENTS_COLOR = categoryPalette[13];
-const groupColor = (section: GroupSection<ValuedAccount>, index: number) =>
-  section.system ? INVESTMENTS_COLOR : section.id === null ? colors.chip : GROUP_COLORS[index % GROUP_COLORS.length];
+const groupColor = (section: GroupSection<ValuedAccount>, index: number, noGroup: string) =>
+  section.system ? INVESTMENTS_COLOR : section.id === null ? noGroup : GROUP_COLORS[index % GROUP_COLORS.length];
 
 const barHeight = (value: number, scale: number) =>
   MIN_HEIGHT + (MAX_HEIGHT - MIN_HEIGHT) * Math.min(1, Math.max(0, value) / Math.max(scale, 1));
@@ -73,7 +73,8 @@ function foreignCaption(account: ValuedAccount): string | null {
 const worth = (account: ValuedAccount) => account.base_balance ?? 0;
 
 export function AccountsPanel({ width }: { width: number }) {
-  const { accent } = useAccent();
+  const styles = useStyles();
+  const { colors, accent } = useTheme();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const { data, loaded, error, reload } = useQuery(
@@ -95,7 +96,7 @@ export function AccountsPanel({ width }: { width: number }) {
   const liabilities = accounts.filter(isLiability).sort((a, b) => b.balance - a.balance);
   const sections = groupAccounts(accounts, groups);
   const rate = accounts.find((a) => a.fx)?.fx ?? null;
-  const sectionColor = new Map(sections.map((s, i) => [s.id, groupColor(s, i)]));
+  const sectionColor = new Map(sections.map((s, i) => [s.id, groupColor(s, i, colors.chip)]));
   const groupName = new Map(groups.map((g) => [g.id, g.name]));
 
   const setView = (next: ViewMode) => {
@@ -192,7 +193,7 @@ export function AccountsPanel({ width }: { width: number }) {
               accessibilityRole="button"
               accessibilityState={{ selected: view === mode }}
             >
-              <AppText weight="bold" size={13} color={view === mode ? colors.surface : colors.textMuted}>
+              <AppText weight="bold" size={13} color={view === mode ? colors.onText : colors.textMuted}>
                 {mode === 'general' ? 'General' : 'Agrupada'}
               </AppText>
             </Pressable>
@@ -245,8 +246,8 @@ export function AccountsPanel({ width }: { width: number }) {
           onPress={() => router.push({ pathname: '/transaction', params: { kind: 'transfer' } })}
           accessibilityRole="button"
         >
-          <Feather name="repeat" size={18} color={colors.text} />
-          <AppText weight="bold" size={15} color={colors.text}>
+          <Feather name="repeat" size={18} color={colors.ink} />
+          <AppText weight="bold" size={15} color={colors.ink}>
             Transferir
           </AppText>
         </Pressable>
@@ -256,6 +257,8 @@ export function AccountsPanel({ width }: { width: number }) {
 }
 
 function SummaryLine({ color, label, value, valueColor, last }: { color: string; label: string; value: string; valueColor?: string; last?: boolean }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <View style={[styles.summaryLine, !last && styles.summaryDivider]}>
       <View style={[styles.dot, { backgroundColor: color }]} />
@@ -270,6 +273,8 @@ function SummaryLine({ color, label, value, valueColor, last }: { color: string;
 }
 
 function SectionTitle({ title, value, valueColor }: { title: string; value: string; valueColor?: string }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <View style={styles.sectionTitle}>
       <AppText weight="extrabold" size={18}>
@@ -283,6 +288,8 @@ function SectionTitle({ title, value, valueColor }: { title: string; value: stri
 }
 
 function Column({ emoji, value, detail, name, color, height, onPress }: { emoji: string; value: number; detail?: string; name: string; color: string; height: number; onPress?: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <Pressable style={styles.column} onPress={onPress} disabled={!onPress}>
       <View style={[styles.bar, { height, backgroundColor: color }]}>
@@ -304,6 +311,8 @@ function Column({ emoji, value, detail, name, color, height, onPress }: { emoji:
 }
 
 function AccountColumn({ account: a, scale }: { account: ValuedAccount; scale: number }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const usage = creditUsage(a);
   if (usage === null || !a.credit_limit) {
     return <Column emoji={a.emoji} value={worth(a)} name={a.name} color={a.color} height={barHeight(worth(a), scale)} onPress={() => openAccount(a)} />;
@@ -332,6 +341,8 @@ function AccountColumn({ account: a, scale }: { account: ValuedAccount; scale: n
 
 /** Grouped view: every liability in one column, the dashed outline being the sum of the limits. */
 function LiabilitiesColumn({ accounts, debt, scale }: { accounts: ValuedAccount[]; debt: number; scale: number }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const limit = accounts.reduce((s, a) => s + (a.credit_limit ?? 0), 0);
   const outline = barHeight(Math.max(limit, debt), scale);
   return (
@@ -352,6 +363,8 @@ function LiabilitiesColumn({ accounts, debt, scale }: { accounts: ValuedAccount[
 }
 
 function GroupBlock({ section: s, color }: { section: GroupSection<ValuedAccount>; color: string }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const editable = s.id !== null && !s.system;
   return (
     <View>
@@ -397,6 +410,8 @@ function GroupBlock({ section: s, color }: { section: GroupSection<ValuedAccount
 }
 
 function AccountRow({ account: a, caption, chip }: { account: ValuedAccount; caption: string; chip?: string }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const usage = creditUsage(a);
   const debt = isLiability(a);
   const foreign = a.base_balance !== null ? foreignCaption(a) : null;
@@ -444,7 +459,7 @@ function AccountRow({ account: a, caption, chip }: { account: ValuedAccount; cap
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   flex: {
     flex: 1,
   },
@@ -659,4 +674,4 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     elevation: 4,
   },
-});
+}));

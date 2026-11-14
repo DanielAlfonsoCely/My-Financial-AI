@@ -3,11 +3,11 @@ import { StyleSheet, View } from 'react-native';
 
 import { startOfDay } from '../../lib/dates';
 import { rangeLabel } from '../../lib/period';
-import { colors } from '../../theme';
 import { AppText } from '../AppText';
 import { MonthGrid } from '../MonthGrid';
 import { PillButton } from '../PillButton';
 import { Sheet } from '../Sheet';
+import { useTheme } from '../ThemeProvider';
 
 interface Props {
   visible: boolean;
@@ -18,6 +18,7 @@ interface Props {
 
 /** Calendar to pick a custom range: first tap = start, second tap = end. */
 export function RangeSheet({ visible, onClose, onApply }: Props) {
+  const { colors } = useTheme();
   const today = startOfDay(new Date());
   const [cursor, setCursor] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
   const [first, setFirst] = useState<number | null>(null);

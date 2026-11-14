@@ -1,6 +1,6 @@
 import { Feather } from '@expo/vector-icons';
 import { useSQLiteContext } from 'expo-sqlite';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '../src/components/AppText';
@@ -11,8 +11,9 @@ import { useCurrentList, useQuery } from '../src/hooks/useData';
 import { formatMoney } from '../src/lib/money';
 import { REPEAT_OPTIONS } from '../src/lib/recurrence';
 import { parseTags } from '../src/lib/tags';
-import { colors, radius } from '../src/theme';
+import { radius } from '../src/theme';
 import { confirm } from '../src/lib/confirm';
+import { makeStyles, useTheme } from '../src/components/ThemeProvider';
 
 function shortDate(ms: number): string {
   const d = new Date(ms);
@@ -24,6 +25,8 @@ function shortDate(ms: number): string {
  * "Categoría · próxima fecha · frecuencia", tags and the amount in a pill (never cut, unlike MonAi).
  */
 export default function RecurringScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const { listId } = useCurrentList();
@@ -90,7 +93,7 @@ export default function RecurringScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
@@ -150,4 +153,4 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: colors.chip,
   },
-});
+}));

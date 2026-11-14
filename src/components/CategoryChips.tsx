@@ -1,9 +1,10 @@
 import { Feather } from '@expo/vector-icons';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 
 import type { Category } from '../db/types';
-import { colors, radius } from '../theme';
+import { radius } from '../theme';
 import { AppText } from './AppText';
+import { makeStyles, useTheme } from './ThemeProvider';
 
 interface Props {
   categories: Category[];
@@ -20,6 +21,8 @@ interface Props {
  * - expanded: a horizontal row with "+" and every category, the selected one with a dark border (Video Yt/13).
  */
 export function CategoryChips({ categories, selectedId, expanded, onToggle, onSelect, onAdd }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const selected = categories.find((c) => c.id === selectedId) ?? null;
 
   if (!expanded) {
@@ -59,7 +62,7 @@ export function CategoryChips({ categories, selectedId, expanded, onToggle, onSe
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   bleed: {
     marginHorizontal: -24,
   },
@@ -99,4 +102,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

@@ -2,7 +2,7 @@ import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '../src/components/AppText';
@@ -20,8 +20,9 @@ import type { Budget, Category } from '../src/db/types';
 import { useCurrentList, useQuery } from '../src/hooks/useData';
 import { useHomeSettings } from '../src/hooks/useHomeData';
 import { formatMoney } from '../src/lib/money';
-import { colors, radius } from '../src/theme';
+import { radius } from '../src/theme';
 import { Toggle } from '../src/components/Toggle';
+import { makeStyles, useTheme } from '../src/components/ThemeProvider';
 
 const RECOMMENDED = 5;
 const RECENT_MS = 90 * 86_400_000;
@@ -33,6 +34,8 @@ const RECENT_MS = 90 * 86_400_000;
  * System notifications come with phase 3.
  */
 export default function BudgetsScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const { listId } = useCurrentList();
@@ -148,7 +151,7 @@ export default function BudgetsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
@@ -196,4 +199,4 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 1,
   },
-});
+}));

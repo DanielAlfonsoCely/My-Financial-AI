@@ -1,23 +1,24 @@
 import { Feather } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AI_MODELS, getApiKey, getModel, maskKey, setApiKey, setModel } from '../src/ai/config';
 import { AiError, testConnection } from '../src/ai/pipeline';
 import { AppText } from '../src/components/AppText';
 import { ScreenHeader } from '../src/components/ScreenHeader';
-import { colors, fonts, radius } from '../src/theme';
+import { fonts, radius } from '../src/theme';
 import { showToast } from '../src/lib/toast';
 import { confirm, notice } from '../src/lib/confirm';
-import { useAccent } from '../src/components/AccentProvider';
+import { makeStyles, useTheme } from '../src/components/ThemeProvider';
 
 /**
  * Gemini key and model. The key is stored encrypted in the phone (SecureStore), never in the repo
  * or in backups. Get one free at aistudio.google.com/apikey.
  */
 export default function AiSettingsScreen() {
-  const { accent } = useAccent();
+  const styles = useStyles();
+  const { colors, accent } = useTheme();
   const insets = useSafeAreaInsets();
   const [saved, setSaved] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
@@ -115,7 +116,7 @@ export default function AiSettingsScreen() {
           />
           <View style={styles.buttons}>
             <Pressable onPress={save} disabled={!draft.trim() || testing} style={[styles.button, styles.primary, { backgroundColor: accent }, (!draft.trim() || testing) && styles.disabled]}>
-              <AppText weight="bold" size={15} color={colors.text}>
+              <AppText weight="bold" size={15} color={colors.ink}>
                 Probar y guardar
               </AppText>
             </Pressable>
@@ -157,7 +158,7 @@ export default function AiSettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
@@ -231,4 +232,4 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingHorizontal: 4,
   },
-});
+}));

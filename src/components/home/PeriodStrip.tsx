@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
-import { Pressable, ScrollView, type ScrollViewInstance, StyleSheet, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, type ScrollViewInstance, useWindowDimensions } from 'react-native';
 
-import { colors, radius } from '../../theme';
+import { radius } from '../../theme';
 import { AppText } from '../AppText';
+import { makeStyles, useTheme } from '../ThemeProvider';
 
 export interface StripItem {
   key: string;
@@ -14,6 +15,8 @@ export interface StripItem {
 
 /** Horizontal strip of months or years with their total, the selected one centered. */
 export function PeriodStrip({ items }: { items: StripItem[] }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const { width } = useWindowDimensions();
   const scroll = useRef<ScrollViewInstance>(null);
   const positions = useRef(new Map<string, { x: number; width: number }>());
@@ -59,7 +62,7 @@ export function PeriodStrip({ items }: { items: StripItem[] }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   row: {
     paddingHorizontal: 16,
     gap: 4,
@@ -73,4 +76,4 @@ const styles = StyleSheet.create({
   itemSelected: {
     backgroundColor: colors.chip,
   },
-});
+}));

@@ -1,14 +1,15 @@
 import { Feather } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 
 import { type TransactionAmount } from '../../db/types';
 import { sumRange } from '../../hooks/useHomeData';
 import { formatMoney } from '../../lib/money';
 import { MAX_START_DAY, monthPeriodLabel, monthStartFor, shiftMonth } from '../../lib/period';
-import { colors, radius } from '../../theme';
+import { radius } from '../../theme';
 import { AppText } from '../AppText';
 import { Sheet } from '../Sheet';
+import { makeStyles, useTheme } from '../ThemeProvider';
 
 interface Props {
   visible: boolean;
@@ -22,6 +23,8 @@ const DAYS = Array.from({ length: MAX_START_DAY }, (_, i) => i + 1);
 
 /** "Período predeterminado": lets the home month start on payday instead of the 1st. */
 export function DefaultPeriodSheet({ visible, startDay, amounts, onClose, onApply }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const [day, setDay] = useState(startDay);
 
   useEffect(() => {
@@ -85,7 +88,7 @@ export function DefaultPeriodSheet({ visible, startDay, amounts, onClose, onAppl
         >
           {DAYS.map((d) => (
             <Pressable key={d} onPress={() => setDay(d)} style={[styles.dayChip, d === day && styles.dayChipSelected]}>
-              <AppText weight="bold" size={14} color={d === day ? colors.surface : colors.text}>
+              <AppText weight="bold" size={14} color={d === day ? colors.onText : colors.text}>
                 {d}
               </AppText>
             </Pressable>
@@ -99,8 +102,8 @@ export function DefaultPeriodSheet({ visible, startDay, amounts, onClose, onAppl
             onClose();
           }}
         >
-          <Feather name="check" size={18} color={colors.surface} />
-          <AppText weight="bold" size={16} color={colors.surface}>
+          <Feather name="check" size={18} color={colors.onText} />
+          <AppText weight="bold" size={16} color={colors.onText}>
             Aplicar
           </AppText>
         </Pressable>
@@ -109,7 +112,7 @@ export function DefaultPeriodSheet({ visible, startDay, amounts, onClose, onAppl
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   body: {
     paddingHorizontal: 16,
     gap: 14,
@@ -156,4 +159,4 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.text,
   },
-});
+}));

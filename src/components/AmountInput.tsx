@@ -2,8 +2,9 @@ import { forwardRef, useEffect, useRef, useState } from 'react';
 import { StyleSheet, TextInput, type TextInputInstance, type TextInputProps, View } from 'react-native';
 
 import { formatAmount } from '../lib/money';
-import { colors, fonts } from '../theme';
+import { fonts } from '../theme';
 import { AppText } from './AppText';
+import { useTheme } from './ThemeProvider';
 
 const MAX_DIGITS = 12;
 
@@ -74,6 +75,7 @@ export const AmountInput = forwardRef<TextInputInstance, Props>(function AmountI
   { digits, onChangeDigits, color, size = 42, placeholder = 'Monto', autoFocus, onFocus, onSubmitEditing },
   ref,
 ) {
+  const { colors } = useTheme();
   const display = digits ? formatAmount(Number(digits)) : '';
   const [selection, setSelection] = useState<Selection>({ start: display.length, end: display.length });
   // Digits this field produced itself. Any other change (parser, loading an edit) moves the cursor to the end.

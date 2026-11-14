@@ -1,11 +1,11 @@
 import { Feather } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, TextInput, View } from 'react-native';
 
 import { normalizeTag } from '../lib/tags';
-import { colors, fonts, radius } from '../theme';
+import { fonts, radius } from '../theme';
 import { AppText } from './AppText';
-import { useAccent } from './AccentProvider';
+import { makeStyles, useTheme } from './ThemeProvider';
 
 interface Props {
   tags: string[];
@@ -20,7 +20,8 @@ interface Props {
  * Space, comma or "enter" turn the text into a chip. Tapping a chip removes it.
  */
 export function TagEditor({ tags, onChange, known, onDone }: Props) {
-  const { accentSoft, accentDeep } = useAccent();
+  const styles = useStyles();
+  const { colors, accentSoft, accentDeep } = useTheme();
   const [text, setText] = useState('');
 
   const commit = (raw: string) => {
@@ -85,14 +86,14 @@ export function TagEditor({ tags, onChange, known, onDone }: Props) {
           style={styles.done}
           accessibilityLabel="Listo"
         >
-          <Feather name="check" size={22} color={colors.surface} />
+          <Feather name="check" size={22} color={colors.onText} />
         </Pressable>
       </View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   wrap: {
     gap: 8,
   },
@@ -143,4 +144,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

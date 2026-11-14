@@ -1,7 +1,7 @@
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '../src/components/AppText';
@@ -9,13 +9,15 @@ import { IconButton } from '../src/components/IconButton';
 import { headerButtonShadow, ScreenHeader } from '../src/components/ScreenHeader';
 import { setSetting, SETTING_CURRENT_LIST } from '../src/db/repo';
 import { useCurrentList } from '../src/hooks/useData';
-import { colors } from '../src/theme';
+import { makeStyles, useTheme } from '../src/components/ThemeProvider';
 
 /**
  * "Tus listas" (Video Yt/30): each list is a separate world with its own categories, tags and
  * budgets. Tap to switch, long press to rename or delete. Sharing is not built yet.
  */
 export default function ListsScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const { listId, lists } = useCurrentList();
@@ -62,7 +64,7 @@ export default function ListsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
@@ -94,4 +96,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
   },
-});
+}));

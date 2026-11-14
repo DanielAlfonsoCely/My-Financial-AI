@@ -1,8 +1,9 @@
 import { Feather } from '@expo/vector-icons';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
-import { colors, radius } from '../theme';
+import { radius } from '../theme';
 import { AppText } from './AppText';
+import { makeStyles, useTheme } from './ThemeProvider';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '000', '0', 'back'] as const;
 const MAX_DIGITS = 12;
@@ -15,6 +16,8 @@ interface Props {
 
 /** Big on-screen keypad so amounts never need the system keyboard. */
 export function NumPad({ value, onChange }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const press = (key: (typeof KEYS)[number]) => {
     if (key === 'back') {
       onChange(value.slice(0, -1));
@@ -48,7 +51,7 @@ export function NumPad({ value, onChange }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -64,4 +67,4 @@ const styles = StyleSheet.create({
   pressed: {
     backgroundColor: colors.chip,
   },
-});
+}));

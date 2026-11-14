@@ -2,7 +2,7 @@ import { Feather } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AmountInput } from '../src/components/AmountInput';
@@ -12,16 +12,17 @@ import { headerButtonShadow } from '../src/components/ScreenHeader';
 import { getCategory, listBudgets, setBudget, updateCategory } from '../src/db/repo';
 import type { Category } from '../src/db/types';
 import { useKeyboardInset } from '../src/hooks/useKeyboardInset';
-import { categoryPalette, colors } from '../src/theme';
+import { categoryPalette } from '../src/theme';
 import { showToast } from '../src/lib/toast';
-import { useAccent } from '../src/components/AccentProvider';
+import { makeStyles, useTheme } from '../src/components/ThemeProvider';
 
 /**
  * Edit one budget (TikTok/04): ✕ on the left, ✓ in a yellow-green circle on the right, the category
  * name, its emoji in a colored square, "Cambiar color del presupuesto" and the amount.
  */
 export default function BudgetScreen() {
-  const { accent } = useAccent();
+  const styles = useStyles();
+  const { colors, accent } = useTheme();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardInset();
@@ -62,7 +63,7 @@ export default function BudgetScreen() {
       <View style={styles.header}>
         <IconButton icon="x" label="Cerrar" background={colors.surface} style={headerButtonShadow} onPress={() => router.back()} />
         <Pressable onPress={save} style={[styles.confirm, { backgroundColor: accent }]} accessibilityLabel="Guardar">
-          <Feather name="check" size={20} color={colors.text} />
+          <Feather name="check" size={20} color={colors.ink} />
         </Pressable>
       </View>
 
@@ -97,7 +98,7 @@ export default function BudgetScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
@@ -156,4 +157,4 @@ const styles = StyleSheet.create({
   center: {
     textAlign: 'center',
   },
-});
+}));

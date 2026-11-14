@@ -1,19 +1,20 @@
 import { Feather } from '@expo/vector-icons';
 import { useSQLiteContext } from 'expo-sqlite';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import type { ComponentProps } from 'react';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ACCENT_SETTING, useAccent } from '../src/components/AccentProvider';
 import { AppText } from '../src/components/AppText';
 import { ScreenHeader } from '../src/components/ScreenHeader';
 import { setSetting } from '../src/db/repo';
-import { type AccentName, accents, categoryPalette, colors, radius } from '../src/theme';
+import { type AccentName, accents, categoryPalette, radius, type ThemeName } from '../src/theme';
+import { ACCENT_SETTING, makeStyles, THEME_SETTING, useTheme } from '../src/components/ThemeProvider';
 
-const THEMES = [
-  { key: 'system', label: 'Sistema', ready: false },
-  { key: 'light', label: 'Claro', ready: true },
-  { key: 'dark', label: 'Oscuro', ready: false },
-] as const;
+const THEMES: { key: ThemeName; label: string; icon: ComponentProps<typeof Feather>['name'] }[] = [
+  { key: 'system', label: 'Sistema', icon: 'smartphone' },
+  { key: 'light', label: 'Claro', icon: 'sun' },
+  { key: 'dark', label: 'Oscuro', icon: 'moon' },
+];
 
 const ACCENT_OPTIONS: { name: AccentName; label: string }[] = [
   { name: 'lila', label: 'Lila' },
@@ -22,9 +23,11 @@ const ACCENT_OPTIONS: { name: AccentName; label: string }[] = [
 
 /** "Apariencia": the theme and the app color. Category colors are chosen on each category. */
 export default function AppearanceScreen() {
+  const current = useTheme();
+  const { colors } = current;
+  const styles = useStyles();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
-  const current = useAccent();
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 8 }]}>
@@ -35,23 +38,28 @@ export default function AppearanceScreen() {
         </AppText>
         <View style={styles.themes}>
           {THEMES.map((t) => {
-            const selected = t.key === 'light';
+            const selected = current.theme === t.key;
             return (
-              <View
+              <Pressable
                 key={t.key}
-                style={[styles.theme, selected ? styles.selected : styles.idle, !t.ready && styles.off]}
-                accessibilityState={{ selected, disabled: !t.ready }}
-                accessibilityLabel={t.ready ? t.label : `${t.label}, próximamente`}
+                onPress={() => setSetting(db, THEME_SETTING, t.key)}
+                style={[styles.theme, selected ? styles.selected : styles.idle]}
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
+                accessibilityLabel={t.label}
               >
-                <AppText weight="bold" size={14} color={t.ready ? colors.text : colors.textFaint}>
+                <Feather name={t.icon} size={16} color={colors.text} />
+                <AppText weight="bold" size={14}>
                   {t.label}
                 </AppText>
-              </View>
+              </Pressable>
             );
           })}
         </View>
         <AppText size={13} color={colors.textMuted} style={styles.note}>
-          El tema oscuro y el que sigue al celular llegan más adelante.
+          {current.theme === 'system'
+            ? `Sigue al celular: ahora está en ${current.scheme === 'dark' ? 'oscuro' : 'claro'}.`
+            : 'Se queda así aunque el celular cambie.'}
         </AppText>
 
         <AppText weight="semibold" size={13} color={colors.textMuted} style={styles.section}>
@@ -60,7 +68,7 @@ export default function AppearanceScreen() {
         <View style={styles.accents}>
           {ACCENT_OPTIONS.map((o) => {
             const selected = current.name === o.name;
-            const a = accents[o.name];
+            const a = accents[current.scheme][o.name];
             return (
               <Pressable
                 key={o.name}
@@ -76,7 +84,7 @@ export default function AppearanceScreen() {
                   </AppText>
                   {selected ? (
                     <View style={styles.check}>
-                      <Feather name="check" size={14} color={colors.surface} />
+                      <Feather name="check" size={14} color={colors.onText} />
                     </View>
                   ) : (
                     <View style={styles.checkSpace} />
@@ -84,7 +92,7 @@ export default function AppearanceScreen() {
                 </View>
                 <View style={styles.sample}>
                   <View style={[styles.sampleButton, { backgroundColor: a.accent }]}>
-                    <AppText weight="bold" size={13}>
+                    <AppText weight="bold" size={13} color={colors.ink}>
                       Guardar
                     </AppText>
                   </View>
@@ -116,7 +124,7 @@ export default function AppearanceScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
@@ -141,8 +149,10 @@ const styles = StyleSheet.create({
     height: 48,
     borderRadius: 16,
     backgroundColor: colors.surface,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 6,
   },
   selected: {
     borderWidth: 2,
@@ -151,9 +161,6 @@ const styles = StyleSheet.create({
   idle: {
     borderWidth: 1.5,
     borderColor: colors.border,
-  },
-  off: {
-    opacity: 0.6,
   },
   accents: {
     flexDirection: 'row',
@@ -216,4 +223,4 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 999,
   },
-});
+}));

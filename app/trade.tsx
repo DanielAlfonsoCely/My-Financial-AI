@@ -2,7 +2,7 @@ import { Feather } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Keyboard, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '../src/components/AppText';
@@ -16,10 +16,10 @@ import { convertMinor, formatPrice, formatQuantity, parseScaled, PRICE_SCALE, QU
 import { lookupQuote, refreshPrices, searchSymbols } from '../src/prices/service';
 import type { SymbolMatch } from '../src/prices/types';
 import { showToast } from '../src/lib/toast';
-import { colors, fonts, radius } from '../src/theme';
+import { fonts, radius } from '../src/theme';
 import { confirm } from '../src/lib/confirm';
 import { DateSheet } from '../src/components/DateSheet';
-import { useAccent } from '../src/components/AccentProvider';
+import { makeStyles, useTheme } from '../src/components/ThemeProvider';
 
 type Params = { accountId: string; id?: string; instrumentId?: string };
 type Chosen = InstrumentInput & { id?: string };
@@ -37,7 +37,8 @@ const decimalInput = (text: string) => text.replace(/[^\d.,]/g, '').slice(0, 14)
  * day and time of the order. Buying takes the money out of the account's free cash.
  */
 export default function TradeScreen() {
-  const { accent } = useAccent();
+  const styles = useStyles();
+  const { colors, accent } = useTheme();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardInset();
@@ -210,7 +211,7 @@ export default function TradeScreen() {
         <View style={styles.segment}>
           {(['buy', 'sell'] as const).map((s) => (
             <Pressable key={s} onPress={() => setSide(s)} style={[styles.segmentItem, side === s && { backgroundColor: colors.text }]} accessibilityState={{ selected: side === s }}>
-              <AppText weight="bold" size={14} color={side === s ? colors.surface : colors.textMuted}>
+              <AppText weight="bold" size={14} color={side === s ? colors.onText : colors.textMuted}>
                 {s === 'buy' ? 'Compra' : 'Venta'}
               </AppText>
             </Pressable>
@@ -332,8 +333,8 @@ export default function TradeScreen() {
 
       <View style={[styles.bottom, { paddingBottom: keyboard.inset > 0 ? 12 : insets.bottom + 12 }]}>
         <Pressable onPress={save} disabled={!canSave} style={[styles.saveButton, { backgroundColor: accent }, !canSave && styles.disabled]}>
-          <Feather name="check" size={20} color={colors.text} />
-          <AppText weight="bold" size={17} color={colors.text}>
+          <Feather name="check" size={20} color={colors.ink} />
+          <AppText weight="bold" size={17} color={colors.ink}>
             Guardar {side === 'buy' ? 'compra' : 'venta'}
           </AppText>
         </Pressable>
@@ -344,7 +345,7 @@ export default function TradeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 },
@@ -365,4 +366,4 @@ const styles = StyleSheet.create({
   bottom: { paddingHorizontal: 16, paddingTop: 8 },
   saveButton: { height: 56, borderRadius: radius.md, backgroundColor: '#2C2C2E', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   disabled: { opacity: 0.35 },
-});
+}));

@@ -49,8 +49,8 @@ Ver `docs/estado.md` (se actualiza al cerrar cada tarea). Resumen al 14 nov 2026
 - **`arreglos-presupuestos-cuentas`** (subida, sin PR): categorías ocultas con movimientos, colores de la vista agrupada.
 - **`bloque-d-inversiones`** (sale de la anterior, subida, sin PR): bloque D sin el importador de XTB (falta el
   reporte real), migración v5, respaldo formato 4.
-- **`bloque-a-identidad`** (sale de la anterior, sin subir, sin PR): bloque A sin logo ni nombre (esperan a Daniel)
-  y sin tema oscuro.
+- **`bloque-a-identidad`** (sale de la anterior, sin subir, sin PR): bloque A con tema oscuro, sin logo ni nombre
+  (esperan a Daniel).
 - Siguiente: probar A–D en el A34, logo y nombre, importador de XTB (con el Excel de la **web** de xStation:
   el celular no exporta posiciones abiertas) y la Fase 3 cuando Daniel mande ejemplos de notificaciones.
 - Pendiente de probar en el A34: deslizar entre paneles, huella, cursor del monto, espacio del teclado, voz con clave
@@ -78,7 +78,7 @@ app/tags.tsx · recurring.tsx · lists.tsx · list-edit.tsx
 app/ai-rules.tsx       Mejoras de IA (correcciones recordadas)
 app/ai.tsx             Clave y modelo de Gemini
 app/security.tsx       PIN, huella y tiempo de bloqueo
-app/appearance.tsx     Tema (solo claro por ahora) y color de la app (lila / azul)
+app/appearance.tsx     Tema (sistema / claro / oscuro) y color de la app (lila / azul)
 src/db/                investments (instrumentos, operaciones, caché de precios y TRM, portafolio, cuentas valoradas),
                        types, migrations (v1–v5), seed (15 categorías cat-*, lista list-personal), repo (consultas,
                        cola de escrituras, saveTransaction, budgetAlertFor, loadCategoryChoices, cuentas, grupos y saldos)
@@ -92,7 +92,7 @@ src/security/LockProvider.tsx
 src/components/        AppText, CategoryBars, TransactionRow, AmountInput, NumPad, PinPad, Sheet, PopoverMenu,
                        Pager, SettingsRow, ScreenHeader, PillButton, CategoryChips, CategoryGrid, TagEditor,
                        ThresholdSlider, ToastHost, IconButton, LoadError, AccountChips, LineChart (react-native-svg),
-                       AccentProvider (useAccent), ConfirmHost, Toggle, MonthGrid, DateSheet
+                       ThemeProvider (useTheme, makeStyles), ConfirmHost, Toggle, MonthGrid, DateSheet
 src/components/home/   PeriodStrip, RangeSheet, DefaultPeriodSheet, SearchBar
 src/components/accounts/AccountsPanel.tsx   Panel de cuentas real (general/agrupada, activos y pasivos)
 src/lib/               confirm, money, dates, period, recurrence, tags, text, csv, backup, security, events, toast, budgetAlert,
@@ -100,7 +100,7 @@ src/lib/               confirm, money, dates, period, recurrence, tags, text, cs
                        portfolio (lotes FIFO, valor, serie del gráfico, conversión de moneda)
 src/dev/seed.ts        Poblar y borrar datos de prueba (tabla `dev_seed`)
 src/test/              setup (mocks de módulos nativos), sqlite (expo-sqlite sobre node:sqlite para tests)
-src/theme.ts           Colores, paleta pastel de categorías, fuentes, radios
+src/theme.ts           Paletas clara y oscura, color de la app, paleta pastel de categorías, fuentes, radios
 ```
 
 ## Reglas del modelo de datos
@@ -170,8 +170,11 @@ src/theme.ts           Colores, paleta pastel de categorías, fuentes, radios
 - Las categorías siguen con su paleta pastel de 16 colores elegible por el usuario.
 - Botón principal: fondo del acento con texto oscuro. Tipografía Figtree (interfaz) + Bricolage Grotesque (cifras).
 - **Sin componentes nativos a la vista:** `DateSheet` (calendario propio), `confirm()` / `notice()` de
-  `src/lib/confirm.ts` en vez de `Alert.alert` (errores con `showToast`), `Toggle` en vez de `Switch`. El color de la
-  app nunca va en un `StyleSheet`: se lee con `useAccent()` y se pone en línea.
+  `src/lib/confirm.ts` en vez de `Alert.alert` (errores con `showToast`), `Toggle` en vez de `Switch`.
+- **Tema claro / oscuro / sistema** y color de la app vienen de `useTheme()` (`ThemeProvider`). Estilos con colores:
+  `const useStyles = makeStyles((colors) => ({ ... }))` y `const styles = useStyles()`; nunca un `colors` estático.
+  Texto sobre el color de la app o un pastel de categoría: `colors.ink`. Sobre un relleno `text`/gasto/ingreso:
+  `colors.onText`.
 - **Sin hora en los movimientos:** solo el día. La hora de registro (`created_at`) se ve únicamente en el desplegable
   "Más información". (En compras de bolsa sí va día y hora de la orden.)
 - Pantalla nueva **Apariencia**: tema y color de la app.
@@ -210,7 +213,7 @@ para **cómo funciona** cada pantalla. Para **cómo se ve**, gana el plan y el m
 | Fases 2 y 4 | Voz + IA, chat, presupuestos, categorías, etiquetas, recurrentes, listas, acumulado | ✅ en `rediseno-v2-seguridad` (falta probar en el A34) |
 | B | Auditoría: 15 puntos (migración v3, cola de escrituras, tests, lint, CI) | ✅ en `bloque-b-auditoria` (falta probar en el A34) |
 | C | Cuentas reales: grupos, vistas, activos/pasivos, transferencias (migración v4) | ✅ en `bloque-c-cuentas` (falta probar en el A34) |
-| A | Identidad (solo piel) | ✅ en `bloque-a-identidad` salvo logo/nombre y tema oscuro (falta probar en el A34) |
+| A | Identidad (solo piel) | ✅ en `bloque-a-identidad` con tema oscuro, salvo logo/nombre (falta probar en el A34) |
 | D | Inversiones (migración v5): operaciones, precios gratis, gráfico | ✅ en `bloque-d-inversiones`, **falta el importador de XTB** (necesita un reporte real) |
 | E | Datos de prueba (dev) | ✅ con cuentas e inversiones |
 | Fase 3 | Notificaciones y SMS (Wallet, Davivienda, Nu, Nequi), automático o con confirmación, de-duplicación | Futuro |

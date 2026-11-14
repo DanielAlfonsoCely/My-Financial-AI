@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Animated, Pressable, StyleSheet } from 'react-native';
+import { useTheme } from './ThemeProvider';
 
-import { colors } from '../theme';
-import { useAccent } from './AccentProvider';
 
 interface Props {
   value: boolean;
@@ -17,7 +16,7 @@ const PAD = 3;
 
 /** The app's own switch (instead of Android's): app-color track, Tinta knob. */
 export function Toggle({ value, onValueChange, disabled, accessibilityLabel }: Props) {
-  const { accent } = useAccent();
+  const { colors, accent } = useTheme();
   const [pos] = useState(() => new Animated.Value(value ? 1 : 0));
 
   useEffect(() => {
@@ -38,7 +37,7 @@ export function Toggle({ value, onValueChange, disabled, accessibilityLabel }: P
         <Animated.View
           style={[
             styles.knob,
-            { backgroundColor: value ? colors.text : colors.surface },
+            { backgroundColor: value ? colors.ink : colors.surface },
             { transform: [{ translateX: pos.interpolate({ inputRange: [0, 1], outputRange: [0, TRACK_W - KNOB - PAD * 2] }) }] },
           ]}
         />

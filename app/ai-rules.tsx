@@ -1,5 +1,5 @@
 import { useSQLiteContext } from 'expo-sqlite';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '../src/components/AppText';
@@ -7,12 +7,14 @@ import { LoadError } from '../src/components/LoadError';
 import { ScreenHeader } from '../src/components/ScreenHeader';
 import { type AiRuleWithCategory, deleteAiRule, listAiRules } from '../src/db/repo';
 import { useCurrentList, useQuery } from '../src/hooks/useData';
-import { colors } from '../src/theme';
 import { confirm } from '../src/lib/confirm';
 import { IconButton } from '../src/components/IconButton';
+import { makeStyles, useTheme } from '../src/components/ThemeProvider';
 
 /** "Mejoras de IA" (Video Yt/18): what the app learned from your category corrections. */
 export default function AiRulesScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const { listId } = useCurrentList();
@@ -59,7 +61,7 @@ export default function AiRulesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
@@ -86,4 +88,4 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
-});
+}));

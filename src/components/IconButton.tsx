@@ -1,8 +1,8 @@
 import { Feather } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
 import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { useTheme } from './ThemeProvider';
 
-import { colors } from '../theme';
 
 interface Props {
   icon: ComponentProps<typeof Feather>['name'];
@@ -21,12 +21,13 @@ export function IconButton({
   onPress,
   label,
   size = 20,
-  color = colors.text,
+  color,
   background = 'transparent',
   diameter = 40,
   style,
   disabled,
 }: Props) {
+  const { colors } = useTheme();
   return (
     <Pressable
       onPress={onPress}
@@ -42,7 +43,7 @@ export function IconButton({
         style,
       ]}
     >
-      <Feather name={icon} size={size} color={color} />
+      <Feather name={icon} size={size} color={color ?? colors.text} />
     </Pressable>
   );
 }

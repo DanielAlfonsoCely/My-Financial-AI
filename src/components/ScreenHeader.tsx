@@ -2,9 +2,9 @@ import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { colors } from '../theme';
 import { AppText } from './AppText';
 import { IconButton } from './IconButton';
+import { useTheme } from './ThemeProvider';
 
 interface Props {
   title: string;
@@ -16,6 +16,7 @@ interface Props {
 
 /** MonAi sheet header: big bold title on the left, ✕ in a white circle on the right. */
 export function ScreenHeader({ title, subtitle, actions, onClose }: Props) {
+  const { colors } = useTheme();
   return (
     <View style={styles.wrap}>
       <View style={styles.row}>

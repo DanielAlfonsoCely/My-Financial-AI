@@ -1,6 +1,6 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '../src/components/AppText';
@@ -10,7 +10,8 @@ import { useKeyboardInset } from '../src/hooks/useKeyboardInset';
 import { showToast } from '../src/lib/toast';
 import { getPriceKey, type PriceKeyName, setPriceKey } from '../src/prices/config';
 import { refreshPrices } from '../src/prices/service';
-import { colors, fonts, radius } from '../src/theme';
+import { fonts, radius } from '../src/theme';
+import { makeStyles, useTheme } from '../src/components/ThemeProvider';
 
 const SERVICES: { name: PriceKeyName; title: string; hint: string }[] = [
   { name: 'finnhub', title: 'Finnhub', hint: 'Gratis en finnhub.io · solo acciones de EE. UU.' },
@@ -19,6 +20,8 @@ const SERVICES: { name: PriceKeyName; title: string; hint: string }[] = [
 
 /** Where prices come from, and the optional keys of the backup services. */
 export default function PricesScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardInset();
@@ -95,9 +98,9 @@ export default function PricesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.background },
   body: { paddingHorizontal: 24, paddingTop: 12, gap: 16 },
   card: { padding: 16, borderRadius: radius.lg, backgroundColor: colors.surface, gap: 8 },
   input: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.border },
-});
+}));

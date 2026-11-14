@@ -1,10 +1,10 @@
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Pressable, View } from 'react-native';
 
 import { PIN_LENGTH } from '../lib/security';
-import { colors } from '../theme';
 import { AppText } from './AppText';
+import { makeStyles, useTheme } from './ThemeProvider';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'bio', '0', 'back'] as const;
 type Key = (typeof KEYS)[number];
@@ -22,6 +22,8 @@ interface Props {
 
 /** Dots + big keypad. Used by the lock screen and by the PIN setup in Seguridad. */
 export function PinPad({ title, subtitle, error, onComplete, onBiometric, disabled }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const [pin, setPin] = useState('');
   const [checking, setChecking] = useState(false);
   const shake = useRef(new Animated.Value(0)).current;
@@ -112,7 +114,7 @@ export function PinPad({ title, subtitle, error, onComplete, onBiometric, disabl
 
 const KEY_SIZE = 76;
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   container: {
     flex: 1,
     justifyContent: 'space-between',
@@ -166,4 +168,4 @@ const styles = StyleSheet.create({
   keyPressed: {
     backgroundColor: colors.chip,
   },
-});
+}));

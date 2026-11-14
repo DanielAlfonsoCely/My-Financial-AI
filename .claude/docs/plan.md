@@ -16,7 +16,7 @@ commits en español a nombre de Daniel sin trailers de IA, `npx tsc --noEmit` y 
 
 ---
 
-## A. Identidad (solo piel) ✅ salvo logo, nombre y tema oscuro (14 nov 2026, rama `bloque-a-identidad`)
+## A. Identidad (solo piel) ✅ con tema oscuro, salvo logo y nombre (14 nov 2026, rama `bloque-a-identidad`)
 
 - **Nombre:** Cauce — "Tu plata, en su cauce." (propuesta; `app.json` `name`, textos "My Financial AI" en
   `settings.tsx` y `LockProvider.tsx`). **No cambiar `android.package`** (se perdería la BD instalada).

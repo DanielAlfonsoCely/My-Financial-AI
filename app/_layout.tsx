@@ -8,12 +8,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { migrateDatabase } from '../src/db/migrations';
-import { AccentProvider } from '../src/components/AccentProvider';
 import { ConfirmHost } from '../src/components/ConfirmHost';
 import { ToastHost } from '../src/components/ToastHost';
 import { useCheckpointOnBackground } from '../src/hooks/useCheckpointOnBackground';
 import { LockProvider } from '../src/security/LockProvider';
-import { colors } from '../src/theme';
+import { ThemeProvider, useTheme } from '../src/components/ThemeProvider';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -23,6 +22,51 @@ const DATABASE_NAME = 'finanzas.db';
 function DatabaseCare() {
   useCheckpointOnBackground();
   return null;
+}
+
+/** Everything that paints with the theme: lives inside ThemeProvider. */
+function AppShell() {
+  const { colors, scheme } = useTheme();
+  return (
+    <>
+    <DatabaseCare />
+    <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: colors.background },
+        animation: 'slide_from_right',
+      }}
+    >
+      <Stack.Screen name="index" />
+      <Stack.Screen name="onboarding" options={{ animation: 'fade', gestureEnabled: false }} />
+      <Stack.Screen name="transaction" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="voice" options={{ presentation: 'modal', animation: 'fade' }} />
+      <Stack.Screen name="chat" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="settings" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="category" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="budget" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="list-edit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="account" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="account-group" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="trade" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="investments" />
+      <Stack.Screen name="prices" />
+      <Stack.Screen name="security" />
+      <Stack.Screen name="categories" />
+      <Stack.Screen name="budgets" />
+      <Stack.Screen name="tags" />
+      <Stack.Screen name="recurring" />
+      <Stack.Screen name="lists" />
+      <Stack.Screen name="ai-rules" />
+      <Stack.Screen name="ai" />
+      <Stack.Screen name="dev" />
+      <Stack.Screen name="appearance" />
+    </Stack>
+    <ConfirmHost />
+    <ToastHost />
+    </>
+  );
 }
 
 export default function RootLayout() {
@@ -47,44 +91,9 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <LockProvider onReady={onLockReady}>
         <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrateDatabase}>
-          <AccentProvider>
-          <DatabaseCare />
-          <StatusBar style="dark" />
-          <Stack
-            screenOptions={{
-              headerShown: false,
-              contentStyle: { backgroundColor: colors.background },
-              animation: 'slide_from_right',
-            }}
-          >
-            <Stack.Screen name="index" />
-            <Stack.Screen name="onboarding" options={{ animation: 'fade', gestureEnabled: false }} />
-            <Stack.Screen name="transaction" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-            <Stack.Screen name="voice" options={{ presentation: 'modal', animation: 'fade' }} />
-            <Stack.Screen name="chat" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-            <Stack.Screen name="settings" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-            <Stack.Screen name="category" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-            <Stack.Screen name="budget" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-            <Stack.Screen name="list-edit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-            <Stack.Screen name="account" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-            <Stack.Screen name="account-group" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-            <Stack.Screen name="trade" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-            <Stack.Screen name="investments" />
-            <Stack.Screen name="prices" />
-            <Stack.Screen name="security" />
-            <Stack.Screen name="categories" />
-            <Stack.Screen name="budgets" />
-            <Stack.Screen name="tags" />
-            <Stack.Screen name="recurring" />
-            <Stack.Screen name="lists" />
-            <Stack.Screen name="ai-rules" />
-            <Stack.Screen name="ai" />
-            <Stack.Screen name="dev" />
-            <Stack.Screen name="appearance" />
-          </Stack>
-          <ConfirmHost />
-          <ToastHost />
-          </AccentProvider>
+          <ThemeProvider>
+            <AppShell />
+          </ThemeProvider>
         </SQLiteProvider>
       </LockProvider>
     </SafeAreaProvider>

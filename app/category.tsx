@@ -2,7 +2,7 @@ import { Feather } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, type ScrollViewInstance, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, type ScrollViewInstance, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { suggestEmojisLocally } from '../src/ai/emoji';
@@ -21,9 +21,9 @@ import type { Kind } from '../src/db/types';
 import { useKeyboardInset } from '../src/hooks/useKeyboardInset';
 import { notifyCategoryCreated } from '../src/lib/events';
 import { showToast } from '../src/lib/toast';
-import { categoryPalette, colors, fonts, radius } from '../src/theme';
+import { categoryPalette, fonts, radius } from '../src/theme';
 import { confirm } from '../src/lib/confirm';
-import { useAccent } from '../src/components/AccentProvider';
+import { makeStyles, useTheme } from '../src/components/ThemeProvider';
 
 const TILE = 128;
 
@@ -35,7 +35,8 @@ type Params = { id?: string; kind?: string; listId?: string };
  * The tile turns pastel with the chosen color, like MonAi.
  */
 export default function CategoryScreen() {
-  const { accent } = useAccent();
+  const styles = useStyles();
+  const { colors, accent } = useTheme();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardInset();
@@ -182,7 +183,7 @@ export default function CategoryScreen() {
           <View style={styles.segment}>
             {(['expense', 'income'] as const).map((k) => (
               <Pressable key={k} onPress={() => setKind(k)} style={[styles.segmentItem, kind === k && { backgroundColor: k === 'income' ? colors.income : colors.expense }]}>
-                <AppText weight="bold" size={13} color={kind === k ? colors.surface : colors.textMuted}>
+                <AppText weight="bold" size={13} color={kind === k ? colors.onText : colors.textMuted}>
                   {k === 'expense' ? 'Gasto' : 'Ingreso'}
                 </AppText>
               </Pressable>
@@ -218,8 +219,8 @@ export default function CategoryScreen() {
 
       <View style={[styles.bottom, { paddingBottom: keyboard.inset > 0 ? 12 : insets.bottom + 12 }]}>
         <Pressable onPress={save} disabled={!name.trim() || saving} style={[styles.saveButton, { backgroundColor: accent }, (!name.trim() || saving) && styles.disabled]}>
-          <Feather name="check" size={20} color={colors.text} />
-          <AppText weight="bold" size={17} color={colors.text}>
+          <Feather name="check" size={20} color={colors.ink} />
+          <AppText weight="bold" size={17} color={colors.ink}>
             Guardar
           </AppText>
         </Pressable>
@@ -229,7 +230,7 @@ export default function CategoryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
@@ -347,4 +348,4 @@ const styles = StyleSheet.create({
   disabled: {
     opacity: 0.35,
   },
-});
+}));

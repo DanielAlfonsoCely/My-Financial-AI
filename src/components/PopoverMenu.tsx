@@ -2,8 +2,9 @@ import { Feather } from '@expo/vector-icons';
 import type { ComponentProps, ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { colors, radius } from '../theme';
+import { radius } from '../theme';
 import { AppText } from './AppText';
+import { makeStyles, useTheme } from './ThemeProvider';
 
 export interface MenuItem {
   key: string;
@@ -39,6 +40,8 @@ const MENU_WIDTH = 260;
 
 /** Floating menu under a button, like the iOS context menus MonAi uses. */
 export function PopoverMenu({ anchor, onClose, items, align = 'left', footer }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const { width: screenWidth } = useWindowDimensions();
   if (!anchor) return null;
 
@@ -90,7 +93,7 @@ export function PopoverMenu({ anchor, onClose, items, align = 'left', footer }: 
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   menu: {
     position: 'absolute',
     width: MENU_WIDTH,
@@ -128,4 +131,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.border,
     marginVertical: 6,
   },
-});
+}));

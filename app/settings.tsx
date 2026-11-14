@@ -2,7 +2,7 @@ import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { type ReactNode, useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getApiKey } from '../src/ai/config';
@@ -16,12 +16,14 @@ import { exportBackup, pickAndImportBackup } from '../src/lib/backup';
 import { exportCsv } from '../src/lib/csv';
 import { withSystemDialog } from '../src/lib/security';
 import { useLock } from '../src/security/LockProvider';
-import { colors } from '../src/theme';
 import { showToast } from '../src/lib/toast';
 import { notice } from '../src/lib/confirm';
 import { Toggle } from '../src/components/Toggle';
+import { makeStyles, useTheme } from '../src/components/ThemeProvider';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <>
       <AppText weight="semibold" size={13} color={colors.textMuted} style={styles.sectionTitle}>
@@ -34,6 +36,8 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 /** "Configuración" (Video Yt/16–22, TikTok/03) with the rows that make sense for this app. */
 export default function SettingsScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const { config } = useLock();
@@ -147,7 +151,7 @@ export default function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
@@ -168,4 +172,4 @@ const styles = StyleSheet.create({
     marginTop: 32,
     paddingHorizontal: 24,
   },
-});
+}));

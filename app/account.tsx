@@ -2,7 +2,7 @@ import { Feather } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '../src/components/AppText';
@@ -24,9 +24,9 @@ import { useKeyboardInset } from '../src/hooks/useKeyboardInset';
 import { ACCOUNT_TYPE_LABEL } from '../src/lib/accounts';
 import { DEFAULT_CURRENCY, formatMoney } from '../src/lib/money';
 import { showToast } from '../src/lib/toast';
-import { categoryPalette, colors, fonts, radius } from '../src/theme';
+import { categoryPalette, fonts, radius } from '../src/theme';
 import { confirm } from '../src/lib/confirm';
-import { useAccent } from '../src/components/AccentProvider';
+import { makeStyles, useTheme } from '../src/components/ThemeProvider';
 
 type Params = { id?: string; groupId?: string; type?: string };
 
@@ -54,7 +54,8 @@ function isAccountType(value: string | undefined): value is AccountType {
  * ?groupId= and ?type= preselect where a new account goes ("Agregar a Inversiones", "Agregar tarjeta").
  */
 export default function AccountScreen() {
-  const { accent } = useAccent();
+  const styles = useStyles();
+  const { colors, accent } = useTheme();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardInset();
@@ -168,7 +169,7 @@ export default function AccountScreen() {
         const active = o.value === selected;
         return (
           <Pressable key={String(o.value)} onPress={() => onPick(o.value)} style={[styles.chip, active && styles.chipActive]} accessibilityState={{ selected: active }}>
-            <AppText weight="bold" size={13} color={active ? colors.surface : colors.text}>
+            <AppText weight="bold" size={13} color={active ? colors.onText : colors.text}>
               {o.label}
             </AppText>
           </Pressable>
@@ -243,7 +244,7 @@ export default function AccountScreen() {
                 <View style={styles.adjustRow}>
                   {!isCredit && (
                     <Pressable onPress={() => setRealNegative((v) => !v)} style={[styles.chip, realNegative && styles.chipActive]} accessibilityLabel="Saldo negativo">
-                      <AppText weight="bold" size={13} color={realNegative ? colors.surface : colors.text}>
+                      <AppText weight="bold" size={13} color={realNegative ? colors.onText : colors.text}>
                         −
                       </AppText>
                     </Pressable>
@@ -258,7 +259,7 @@ export default function AccountScreen() {
                     style={[styles.number, styles.flex]}
                   />
                   <Pressable onPress={applyRealBalance} disabled={realDigits === ''} style={[styles.chip, styles.chipActive, realDigits === '' && styles.disabled]}>
-                    <AppText weight="bold" size={13} color={colors.surface}>
+                    <AppText weight="bold" size={13} color={colors.onText}>
                       Listo
                     </AppText>
                   </Pressable>
@@ -396,8 +397,8 @@ export default function AccountScreen() {
 
       <View style={[styles.bottom, { paddingBottom: keyboard.inset > 0 ? 12 : insets.bottom + 12 }]}>
         <Pressable onPress={save} disabled={!canSave} style={[styles.saveButton, { backgroundColor: accent }, !canSave && styles.disabled]}>
-          <Feather name="check" size={20} color={colors.text} />
-          <AppText weight="bold" size={17} color={colors.text}>
+          <Feather name="check" size={20} color={colors.ink} />
+          <AppText weight="bold" size={17} color={colors.ink}>
             Guardar
           </AppText>
         </Pressable>
@@ -407,7 +408,7 @@ export default function AccountScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
@@ -538,4 +539,4 @@ const styles = StyleSheet.create({
   disabled: {
     opacity: 0.35,
   },
-});
+}));

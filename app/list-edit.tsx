@@ -2,7 +2,7 @@ import { Feather } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '../src/components/AppText';
@@ -11,14 +11,15 @@ import { createList, deleteList, updateList } from '../src/db/repo';
 import { PERSONAL_LIST_ID } from '../src/db/seed';
 import type { List } from '../src/db/types';
 import { useKeyboardInset } from '../src/hooks/useKeyboardInset';
-import { colors, fonts, radius } from '../src/theme';
+import { fonts, radius } from '../src/theme';
 import { showToast } from '../src/lib/toast';
 import { confirm } from '../src/lib/confirm';
-import { useAccent } from '../src/components/AccentProvider';
+import { makeStyles, useTheme } from '../src/components/ThemeProvider';
 
 /** Create or rename a list. A new list continues to "Elige tus categorías" for that list. */
 export default function ListEditScreen() {
-  const { accent } = useAccent();
+  const styles = useStyles();
+  const { colors, accent } = useTheme();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardInset();
@@ -93,8 +94,8 @@ export default function ListEditScreen() {
       </View>
       <View style={[styles.bottom, { paddingBottom: keyboard.inset > 0 ? 12 : insets.bottom + 12 }]}>
         <Pressable onPress={save} disabled={!name.trim()} style={[styles.saveButton, { backgroundColor: accent }, !name.trim() && styles.disabled]}>
-          <Feather name={editingId ? 'check' : 'arrow-right'} size={20} color={colors.text} />
-          <AppText weight="bold" size={17} color={colors.text}>
+          <Feather name={editingId ? 'check' : 'arrow-right'} size={20} color={colors.ink} />
+          <AppText weight="bold" size={17} color={colors.ink}>
             {editingId ? 'Guardar' : 'Siguiente'}
           </AppText>
         </Pressable>
@@ -104,7 +105,7 @@ export default function ListEditScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
@@ -149,4 +150,4 @@ const styles = StyleSheet.create({
   disabled: {
     opacity: 0.35,
   },
-});
+}));

@@ -1,8 +1,8 @@
 import { Feather } from '@expo/vector-icons';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 
-import { colors } from '../theme';
 import { AppText } from './AppText';
+import { makeStyles, useTheme } from './ThemeProvider';
 
 export interface GridItem {
   key: string;
@@ -22,11 +22,11 @@ interface Props {
 const COLUMNS = 3;
 const GAP = 12;
 const SIDE = 20;
-/** Unselected tiles are a very light gray, like MonAi's first screen (Video Yt/01). */
-const IDLE = colors.chip;
 
 /** "Elige tus categorías" grid: big rounded tiles, emoji in the middle, name below, dashed "+" at the end. */
 export function CategoryGrid({ items, onPress, onAdd }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const { width } = useWindowDimensions();
   const tile = Math.floor((width - SIDE * 2 - GAP * (COLUMNS - 1)) / COLUMNS);
 
@@ -41,7 +41,7 @@ export function CategoryGrid({ items, onPress, onAdd }: Props) {
           accessibilityState={{ selected: item.selected }}
           accessibilityLabel={item.name}
         >
-          <View style={[styles.tile, { width: tile, height: tile, backgroundColor: item.selected ? item.color : IDLE }]}>
+          <View style={[styles.tile, { width: tile, height: tile, backgroundColor: item.selected ? item.color : colors.chip }]}>
             <AppText size={30} style={!item.selected && styles.idleEmoji}>
               {item.emoji}
             </AppText>
@@ -63,7 +63,7 @@ export function CategoryGrid({ items, onPress, onAdd }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -92,4 +92,4 @@ const styles = StyleSheet.create({
   label: {
     textAlign: 'center',
   },
-});
+}));

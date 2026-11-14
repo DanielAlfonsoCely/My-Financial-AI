@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '../src/components/AppText';
@@ -21,9 +21,10 @@ import {
   verifyPin,
 } from '../src/lib/security';
 import { useLock } from '../src/security/LockProvider';
-import { colors, radius } from '../src/theme';
+import { radius } from '../src/theme';
 import { confirm } from '../src/lib/confirm';
 import { Toggle } from '../src/components/Toggle';
+import { makeStyles, useTheme } from '../src/components/ThemeProvider';
 
 type Step =
   | { kind: 'verify'; then: 'disable' | 'change' }
@@ -36,6 +37,8 @@ const BIOMETRIC_HINT: Record<BiometricAvailability, string> = {
 };
 
 export default function SecurityScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const { config, reloadConfig } = useLock();
   const [step, setStep] = useState<Step | null>(null);
@@ -227,7 +230,7 @@ export default function SecurityScreen() {
                       onPress={() => chooseLockAfter(option.ms)}
                       style={[styles.option, selected && styles.optionSelected]}
                     >
-                      <AppText weight="bold" size={13} color={selected ? colors.surface : colors.text}>
+                      <AppText weight="bold" size={13} color={selected ? colors.onText : colors.text}>
                         {option.label}
                       </AppText>
                     </Pressable>
@@ -245,7 +248,7 @@ export default function SecurityScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
@@ -290,4 +293,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingTop: 16,
   },
-});
+}));

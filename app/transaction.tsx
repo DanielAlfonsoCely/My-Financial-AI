@@ -2,7 +2,7 @@ import { Feather } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { type HostInstance, Keyboard, Pressable, ScrollView, StyleSheet, TextInput, type TextInputInstance, View } from 'react-native';
+import { type HostInstance, Keyboard, Pressable, ScrollView, TextInput, type TextInputInstance, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { containsAmount, parseFreeText } from '../src/ai/localParser';
@@ -39,10 +39,10 @@ import { DEFAULT_CURRENCY, formatMoney } from '../src/lib/money';
 import { REPEAT_OPTIONS, type Repeat, repeatLabel } from '../src/lib/recurrence';
 import { parseTags } from '../src/lib/tags';
 import { showToast } from '../src/lib/toast';
-import { colors, fonts, radius } from '../src/theme';
+import { fonts, radius } from '../src/theme';
 import { confirm } from '../src/lib/confirm';
 import { DateSheet } from '../src/components/DateSheet';
-import { useAccent } from '../src/components/AccentProvider';
+import { makeStyles, useTheme } from '../src/components/ThemeProvider';
 
 type Params = { id?: string; kind?: string; categoryId?: string; accountId?: string };
 
@@ -53,7 +53,8 @@ function initialKind(value: string | undefined): TransactionKind {
 }
 
 export default function TransactionScreen() {
-  const { accent, accentSoft, accentDeep } = useAccent();
+  const styles = useStyles();
+  const { colors, accent, accentSoft, accentDeep } = useTheme();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<Params>();
@@ -379,7 +380,7 @@ export default function TransactionScreen() {
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
               >
-                <AppText weight="bold" size={14} color={active ? colors.surface : colors.textMuted}>
+                <AppText weight="bold" size={14} color={active ? colors.onText : colors.textMuted}>
                   {KIND_LABEL[k]}
                 </AppText>
               </Pressable>
@@ -528,8 +529,8 @@ export default function TransactionScreen() {
               </AppText>
             </Pressable>
             <Pressable onPress={save} disabled={!canSave} style={[styles.saveButton, { backgroundColor: accent }, !canSave && styles.disabled]}>
-              <Feather name="check" size={20} color={colors.text} />
-              <AppText weight="bold" size={17} color={colors.text}>
+              <Feather name="check" size={20} color={colors.ink} />
+              <AppText weight="bold" size={17} color={colors.ink}>
                 Guardar
               </AppText>
             </Pressable>
@@ -559,7 +560,7 @@ export default function TransactionScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   infoToggle: {
     height: 44,
     flexDirection: 'row',
@@ -690,4 +691,4 @@ const styles = StyleSheet.create({
   disabled: {
     opacity: 0.35,
   },
-});
+}));

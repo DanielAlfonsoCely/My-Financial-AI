@@ -1,7 +1,7 @@
 import { Redirect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '../src/components/AppText';
@@ -11,8 +11,8 @@ import { clearDevData, getDevSeedStatus, seedDevData } from '../src/dev/seed';
 import { useQuery } from '../src/hooks/useData';
 import { showToast } from '../src/lib/toast';
 import { refreshPrices } from '../src/prices/service';
-import { colors } from '../src/theme';
 import { confirm } from '../src/lib/confirm';
+import { makeStyles, useTheme } from '../src/components/ThemeProvider';
 
 const MONTHS_SHORT = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
@@ -26,6 +26,8 @@ function when(ms: number): string {
  * Temporary, for trying the app while it is being built; the route does nothing outside development.
  */
 export default function DevScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const [busy, setBusy] = useState(false);
@@ -115,7 +117,7 @@ export default function DevScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
@@ -127,4 +129,4 @@ const styles = StyleSheet.create({
   spinner: {
     paddingVertical: 12,
   },
-});
+}));

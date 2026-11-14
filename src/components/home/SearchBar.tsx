@@ -1,9 +1,10 @@
 import { Feather } from '@expo/vector-icons';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, TextInput, View } from 'react-native';
 
 import { normalizeTag } from '../../lib/tags';
-import { colors, fonts, radius } from '../../theme';
+import { fonts, radius } from '../../theme';
 import { AppText } from '../AppText';
+import { makeStyles, useTheme } from '../ThemeProvider';
 
 export interface SearchQuery {
   text: string;
@@ -21,6 +22,8 @@ interface Props {
  * categories and several tags can be combined. Tapping a chip removes it.
  */
 export function SearchBar({ query, onChange, onClose }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const handleText = (value: string) => {
     const tagMatch = /(?:^|\s)#(\S+)\s$/.exec(value);
     if (tagMatch) {
@@ -63,7 +66,7 @@ export function SearchBar({ query, onChange, onClose }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -109,4 +112,4 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
   },
-});
+}));

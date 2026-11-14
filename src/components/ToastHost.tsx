@@ -4,13 +4,16 @@ import { Animated, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { onToast, type ToastMessage } from '../lib/toast';
-import { colors, radius } from '../theme';
+import { radius } from '../theme';
 import { AppText } from './AppText';
+import { makeStyles, useTheme } from './ThemeProvider';
 
 const VISIBLE_MS = 2600;
 
 /** Renders the toasts sent with showToast(). Mounted once in the root layout, above every screen. */
 export function ToastHost() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const anim = useRef(new Animated.Value(0)).current;
@@ -82,7 +85,7 @@ export function ToastHost() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   toast: {
     alignSelf: 'center',
     flexDirection: 'row',
@@ -126,4 +129,4 @@ const styles = StyleSheet.create({
   flexShrink: {
     flexShrink: 1,
   },
-});
+}));

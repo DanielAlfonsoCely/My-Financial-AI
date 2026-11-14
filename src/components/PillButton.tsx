@@ -2,9 +2,9 @@ import { Feather } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
 import { ActivityIndicator, Pressable, type StyleProp, StyleSheet, type ViewStyle } from 'react-native';
 
-import { colors, radius } from '../theme';
-import { useAccent } from './AccentProvider';
+import { radius } from '../theme';
 import { AppText } from './AppText';
+import { useTheme } from './ThemeProvider';
 
 type Variant = 'primary' | 'secondary' | 'danger';
 
@@ -38,7 +38,7 @@ export function PillButton({
   style,
   accessibilityLabel,
 }: Props) {
-  const { accent } = useAccent();
+  const { colors, accent } = useTheme();
   const off = disabled || busy;
   const background = off
     ? colors.chip
@@ -47,7 +47,7 @@ export function PillButton({
       : variant === 'danger'
         ? colors.danger
         : colors.chip;
-  const ink = off ? colors.textFaint : variant === 'danger' ? colors.surface : colors.text;
+  const ink = off ? colors.textFaint : variant === 'danger' ? colors.onText : variant === 'primary' ? colors.ink : colors.text;
 
   return (
     <Pressable
@@ -66,7 +66,7 @@ export function PillButton({
       accessibilityState={{ disabled: !!off, busy: !!busy }}
     >
       {busy ? (
-        <ActivityIndicator color={colors.text} />
+        <ActivityIndicator color={variant === 'primary' ? colors.ink : colors.text} />
       ) : (
         <>
           {icon && <Feather name={icon} size={large ? 18 : 16} color={ink} />}

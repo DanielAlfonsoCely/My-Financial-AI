@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CategoryGrid } from '../src/components/CategoryGrid';
@@ -9,13 +9,14 @@ import { ScreenHeader } from '../src/components/ScreenHeader';
 import { listCategories } from '../src/db/repo';
 import type { Category } from '../src/db/types';
 import { listLabel, useCurrentList, useQuery } from '../src/hooks/useData';
-import { colors } from '../src/theme';
+import { makeStyles } from '../src/components/ThemeProvider';
 
 /**
  * "Editar categorías" (Video Yt/27): the same grid as the onboarding, every category in its color,
  * in alphabetical order. Tap one to edit it; "+" adds a new one.
  */
 export default function CategoriesScreen() {
+  const styles = useStyles();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const { listId, list } = useCurrentList();
@@ -37,9 +38,9 @@ export default function CategoriesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
   },
-});
+}));

@@ -2,15 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { onConfirmRequest, type ConfirmRequest } from '../lib/confirm';
-import { colors } from '../theme';
 import { AppText } from './AppText';
 import { PillButton } from './PillButton';
 import { Sheet } from './Sheet';
+import { useTheme } from './ThemeProvider';
 
 type Pending = ConfirmRequest & { resolve: (ok: boolean) => void };
 
 /** Draws the requests of confirm() and notice() one at a time. Mounted once in the root layout. */
 export function ConfirmHost() {
+  const { colors } = useTheme();
   const [current, setCurrent] = useState<Pending | null>(null);
   const queue = useRef<Pending[]>([]);
 

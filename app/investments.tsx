@@ -2,7 +2,7 @@ import { Feather } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '../src/components/AppText';
@@ -28,7 +28,8 @@ import {
   timeline,
 } from '../src/lib/portfolio';
 import { fetchIntraday, SETTING_PRICES_REFRESHED_AT } from '../src/prices/service';
-import { colors, radius } from '../src/theme';
+import { radius } from '../src/theme';
+import { makeStyles, useTheme } from '../src/components/ThemeProvider';
 
 type Range = 'day' | 'week' | 'month' | 'year' | 'all';
 const RANGES: { key: Range; label: string }[] = [
@@ -77,6 +78,8 @@ const EMPTY: Data = { account: null, portfolio: null, trades: [], history: new M
  * the positions. Prices come from the cache in SQLite, so it opens offline with the last known ones.
  */
 export default function InvestmentsScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -243,7 +246,7 @@ export default function InvestmentsScreen() {
             <View style={styles.ranges}>
               {RANGES.map((r) => (
                 <Pressable key={r.key} onPress={() => setRange(r.key)} style={[styles.range, range === r.key && styles.rangeActive]} accessibilityState={{ selected: range === r.key }}>
-                  <AppText weight="bold" size={13} color={range === r.key ? colors.surface : colors.textMuted}>
+                  <AppText weight="bold" size={13} color={range === r.key ? colors.onText : colors.textMuted}>
                     {r.label}
                   </AppText>
                 </Pressable>
@@ -350,6 +353,8 @@ export default function InvestmentsScreen() {
 }
 
 function Line({ label, value, last }: { label: string; value: string; last?: boolean }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <View style={[styles.line, !last && styles.lineDivider]}>
       <AppText size={14} color={colors.textMuted} style={styles.flex}>
@@ -362,7 +367,7 @@ function Line({ label, value, last }: { label: string; value: string; last?: boo
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
   center: { textAlign: 'center' },
@@ -387,4 +392,4 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12 },
   lineDivider: { borderBottomWidth: 1, borderBottomColor: colors.border },
   link: { flexDirection: 'row', alignItems: 'center', alignSelf: 'center', gap: 6, paddingVertical: 20 },
-});
+}));

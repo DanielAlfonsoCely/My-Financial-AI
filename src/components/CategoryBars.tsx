@@ -2,8 +2,9 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import type { CategoryTotal } from '../hooks/useHomeData';
 import { formatCompact } from '../lib/money';
-import { colors, radius } from '../theme';
+import { radius } from '../theme';
 import { AppText } from './AppText';
+import { makeStyles, useTheme } from './ThemeProvider';
 
 const MAX_HEIGHT = 260;
 const MIN_HEIGHT = 76;
@@ -38,6 +39,8 @@ function heightFor(value: number, max: number): number {
  * past the outline and the outline is drawn inside the fill, in red.
  */
 export function CategoryBars({ items, selectedId, onSelect, onLongPress }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const max = Math.max(...items.map((i) => Math.max(i.total, i.budget ?? 0)), 1);
   const hasSelection = selectedId !== undefined;
 
@@ -101,6 +104,7 @@ const SKELETON = [1, 0.72, 0.5, 0.32];
 
 /** Gray columns shown before the first transaction of the period, like MonAi (Video Yt/06). */
 export function EmptyBars() {
+  const styles = useStyles();
   return (
     <View style={styles.emptyWrap}>
       <View style={styles.row}>
@@ -117,7 +121,7 @@ export function EmptyBars() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   row: {
     flexDirection: 'row',
     paddingHorizontal: 16,
@@ -174,4 +178,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

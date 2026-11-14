@@ -1,5 +1,5 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { AppState, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { AppState, Modal, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '../components/AppText';
@@ -14,7 +14,7 @@ import {
   type SecurityConfig,
   verifyPin,
 } from '../lib/security';
-import { colors } from '../theme';
+import { makeStyles, useTheme } from '../components/ThemeProvider';
 
 interface LockContextValue {
   config: SecurityConfig | null;
@@ -103,6 +103,8 @@ interface LockScreenProps {
 }
 
 function LockScreen({ config, onUnlock, onPinCleared }: LockScreenProps) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const [error, setError] = useState<string | null>(null);
   const [blockedUntil, setBlockedUntil] = useState(0);
@@ -177,7 +179,7 @@ function LockScreen({ config, onUnlock, onPinCleared }: LockScreenProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
@@ -186,4 +188,4 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     paddingVertical: 8,
   },
-});
+}));

@@ -1,6 +1,6 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '../src/components/AppText';
@@ -10,13 +10,14 @@ import { createTag, deleteTag, listTags } from '../src/db/repo';
 import type { Tag } from '../src/db/types';
 import { listLabel, useCurrentList, useQuery } from '../src/hooks/useData';
 import { normalizeTag } from '../src/lib/tags';
-import { colors, fonts, radius } from '../src/theme';
+import { fonts, radius } from '../src/theme';
 import { confirm } from '../src/lib/confirm';
-import { useAccent } from '../src/components/AccentProvider';
+import { makeStyles, useTheme } from '../src/components/ThemeProvider';
 
 /** "Etiquetas" (Video Yt/28): input on top, gray box with every tag of the list. Tap a tag to delete it. */
 export default function TagsScreen() {
-  const { accentSoft, accentDeep } = useAccent();
+  const styles = useStyles();
+  const { colors, accentSoft, accentDeep } = useTheme();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const { listId, list } = useCurrentList();
@@ -74,7 +75,7 @@ export default function TagsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
@@ -108,4 +109,4 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: radius.sm,
   },
-});
+}));

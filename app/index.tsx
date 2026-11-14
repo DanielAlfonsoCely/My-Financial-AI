@@ -41,10 +41,10 @@ import {
 } from '../src/lib/period';
 import { parseTags } from '../src/lib/tags';
 import { matchesAllWords } from '../src/lib/text';
-import { colors, radius } from '../src/theme';
+import { radius } from '../src/theme';
 import { LoadError } from '../src/components/LoadError';
 import { useToday } from '../src/hooks/useToday';
-import { useAccent } from '../src/components/AccentProvider';
+import { makeStyles, useTheme } from '../src/components/ThemeProvider';
 
 interface DaySection {
   title: string;
@@ -91,6 +91,7 @@ function useAnchor() {
 }
 
 export default function HomeScreen() {
+  const styles = useStyles();
   const db = useSQLiteContext();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -125,7 +126,8 @@ type KindFilter = 'all' | Kind;
 const KIND_FILTER_LABEL: Record<KindFilter, string> = { all: 'Ingresos y gastos', expense: 'Solo gastos', income: 'Solo ingresos' };
 
 function HomePage({ width }: { width: number }) {
-  const { accent } = useAccent();
+  const styles = useStyles();
+  const { colors, accent } = useTheme();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardInset();
@@ -349,7 +351,7 @@ function HomePage({ width }: { width: number }) {
             <IconButton icon="calendar" label="Período" background={colors.surface} style={styles.softShadow} onPress={periodMenu.open} />
             {period !== null && (
               <Pressable style={styles.clearBadge} onPress={() => changePeriod(null)} hitSlop={8} accessibilityLabel="Volver al período actual">
-                <Feather name="x" size={10} color={colors.surface} />
+                <Feather name="x" size={10} color={colors.onText} />
               </Pressable>
             )}
           </View>
@@ -380,7 +382,7 @@ function HomePage({ width }: { width: number }) {
         )}
         <View style={styles.totalRow}>
           <View style={[styles.signDot, { backgroundColor: signColor }]}>
-            <Feather name={positive ? 'plus' : 'minus'} size={14} color={colors.surface} />
+            <Feather name={positive ? 'plus' : 'minus'} size={14} color={colors.onText} />
           </View>
           <AppText weight="extrabold" size={58} style={styles.totalNumber} adjustsFontSizeToFit numberOfLines={1}>
             {formatAmount(headline)}
@@ -484,7 +486,7 @@ function HomePage({ width }: { width: number }) {
               label="Entrada por voz"
               size={28}
               diameter={72}
-              color={colors.text}
+              color={colors.ink}
               background={accent}
               style={styles.shadow}
               onPress={() => router.push('/voice')}
@@ -520,6 +522,8 @@ function HomePage({ width }: { width: number }) {
 }
 
 function KindToggle({ kind, amount, selected, onPress }: { kind: Kind; amount: number; selected: boolean; onPress: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const isIncome = kind === 'income';
   const tint = isIncome ? colors.income : colors.expense;
   return (
@@ -531,7 +535,7 @@ function KindToggle({ kind, amount, selected, onPress }: { kind: Kind; amount: n
       accessibilityLabel={isIncome ? 'Ver ingresos' : 'Ver gastos'}
     >
       <View style={[styles.kindDot, { backgroundColor: tint }]}>
-        <Feather name={isIncome ? 'plus' : 'minus'} size={10} color={colors.surface} />
+        <Feather name={isIncome ? 'plus' : 'minus'} size={10} color={colors.onText} />
       </View>
       <AppText weight="bold" size={16} color={selected ? tint : colors.text}>
         {formatAmount(amount)}
@@ -606,7 +610,7 @@ function buildStrip(
   ];
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
@@ -782,4 +786,4 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingVertical: 8,
   },
-});
+}));

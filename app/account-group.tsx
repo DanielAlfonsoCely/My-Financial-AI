@@ -2,21 +2,22 @@ import { Feather } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '../src/components/AppText';
 import { ScreenHeader } from '../src/components/ScreenHeader';
 import { createAccountGroup, deleteAccountGroup, listAccountGroups, moveAccountGroup, updateAccountGroup } from '../src/db/repo';
 import { useKeyboardInset } from '../src/hooks/useKeyboardInset';
-import { colors, fonts, radius } from '../src/theme';
+import { fonts, radius } from '../src/theme';
 import { showToast } from '../src/lib/toast';
 import { confirm } from '../src/lib/confirm';
-import { useAccent } from '../src/components/AccentProvider';
+import { makeStyles, useTheme } from '../src/components/ThemeProvider';
 
 /** Create, rename, reorder or delete a group of accounts ("Efectivo", "Bancos"). */
 export default function AccountGroupScreen() {
-  const { accent } = useAccent();
+  const styles = useStyles();
+  const { colors, accent } = useTheme();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardInset();
@@ -111,8 +112,8 @@ export default function AccountGroupScreen() {
 
       <View style={[styles.bottom, { paddingBottom: keyboard.inset > 0 ? 12 : insets.bottom + 12 }]}>
         <Pressable onPress={save} disabled={!name.trim()} style={[styles.saveButton, { backgroundColor: accent }, !name.trim() && styles.disabled]}>
-          <Feather name="check" size={20} color={colors.text} />
-          <AppText weight="bold" size={17} color={colors.text}>
+          <Feather name="check" size={20} color={colors.ink} />
+          <AppText weight="bold" size={17} color={colors.ink}>
             Guardar
           </AppText>
         </Pressable>
@@ -122,7 +123,7 @@ export default function AccountGroupScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
@@ -189,4 +190,4 @@ const styles = StyleSheet.create({
   disabled: {
     opacity: 0.35,
   },
-});
+}));

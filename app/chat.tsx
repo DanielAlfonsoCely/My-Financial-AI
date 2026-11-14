@@ -2,7 +2,7 @@ import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, type ScrollViewInstance, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AiError, askChat, type ChatMessage, isAiConfigured } from '../src/ai/pipeline';
@@ -10,8 +10,8 @@ import { AppText } from '../src/components/AppText';
 import { ScreenHeader } from '../src/components/ScreenHeader';
 import { getCurrentListId } from '../src/db/repo';
 import { useKeyboardInset } from '../src/hooks/useKeyboardInset';
-import { colors, fonts, radius } from '../src/theme';
-import { useAccent } from '../src/components/AccentProvider';
+import { fonts, radius } from '../src/theme';
+import { makeStyles, useTheme } from '../src/components/ThemeProvider';
 
 const SUGGESTIONS = [
   '¿Cuánto gasté este mes?',
@@ -22,7 +22,8 @@ const SUGGESTIONS = [
 
 /** Financial chat (the 💬 button): Gemini answers from a summary of the current list. */
 export default function ChatScreen() {
-  const { accent } = useAccent();
+  const styles = useStyles();
+  const { colors, accent } = useTheme();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardInset();
@@ -71,7 +72,7 @@ export default function ChatScreen() {
               Para usar el chat, agrega tu clave de Gemini.
             </AppText>
             <Pressable onPress={() => router.push('/ai')} style={[styles.noticeButton, { backgroundColor: accent }]}>
-              <AppText weight="bold" size={14} color={colors.text}>
+              <AppText weight="bold" size={14} color={colors.ink}>
                 Agregar clave
               </AppText>
             </Pressable>
@@ -90,7 +91,7 @@ export default function ChatScreen() {
         )}
         {messages.map((m, i) => (
           <View key={i} style={[styles.bubble, m.role === 'user' ? [styles.user, { backgroundColor: accent }] : styles.assistant]}>
-            <AppText size={15} color={colors.text}>
+            <AppText size={15} color={m.role === 'user' ? colors.ink : colors.text}>
               {m.text}
             </AppText>
           </View>
@@ -113,7 +114,7 @@ export default function ChatScreen() {
           style={styles.input}
         />
         <Pressable onPress={() => send(text)} disabled={!text.trim() || thinking} style={[styles.send, { backgroundColor: accent }, (!text.trim() || thinking) && styles.disabled]}>
-          <Feather name="arrow-up" size={20} color={colors.text} />
+          <Feather name="arrow-up" size={20} color={colors.ink} />
         </Pressable>
       </View>
       <View style={{ height: keyboard.inset }} />
@@ -121,7 +122,7 @@ export default function ChatScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
@@ -196,4 +197,4 @@ const styles = StyleSheet.create({
   disabled: {
     opacity: 0.4,
   },
-});
+}));

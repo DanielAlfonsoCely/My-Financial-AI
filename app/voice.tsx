@@ -23,9 +23,11 @@ import { formatMoney } from '../src/lib/money';
 import { withSystemDialog } from '../src/lib/security';
 import { checkBudgetAlerts } from '../src/lib/budgetAlert';
 import { showToast } from '../src/lib/toast';
-import { colors, fonts, radius } from '../src/theme';
+import { fonts, radius, accents } from '../src/theme';
 import { confirm, notice } from '../src/lib/confirm';
-import { useAccent } from '../src/components/AccentProvider';
+import { makeStyles, useTheme } from '../src/components/ThemeProvider';
+
+const ON_GRADIENT = '#FFFFFF';
 
 /** Mono, 16 kHz, 32 kbps AAC: small uploads and enough quality for speech. */
 const VOICE_RECORDING = { ...RecordingPresets.HIGH_QUALITY, sampleRate: 16_000, numberOfChannels: 1, bitRate: 32_000 };
@@ -40,7 +42,10 @@ type Phase = 'starting' | 'recording' | 'typing' | 'processing' | 'summary';
  * Movements are saved right away. One movement opens its sheet; several show a summary.
  */
 export default function VoiceScreen() {
-  const { accent, accentDeep } = useAccent();
+  const styles = useStyles();
+  const { colors, accent, name } = useTheme();
+  // The recording screen keeps the light-theme gradient in both themes, so its white text always reads.
+  const gradientDeep = accents.light[name].accentDeep;
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardInset();
@@ -260,8 +265,8 @@ export default function VoiceScreen() {
           ))}
         </ScrollView>
         <Pressable onPress={() => router.back()} style={[styles.doneButton, { backgroundColor: accent }]}>
-          <Feather name="check" size={20} color={colors.text} />
-          <AppText weight="bold" size={17} color={colors.text}>
+          <Feather name="check" size={20} color={colors.ink} />
+          <AppText weight="bold" size={17} color={colors.ink}>
             Listo
           </AppText>
         </Pressable>
@@ -273,13 +278,13 @@ export default function VoiceScreen() {
 
   return (
     <View style={styles.flex} onLayout={keyboard.onLayout}>
-      <LinearGradient colors={[accentDeep, accent]} start={{ x: 1, y: 0 }} end={{ x: 0, y: 1 }} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={[gradientDeep, accent]} start={{ x: 1, y: 0 }} end={{ x: 0, y: 1 }} style={StyleSheet.absoluteFill} />
 
       <View style={[styles.center, { paddingTop: insets.top + 24 }]}>
         {phase === 'recording' && (
           <>
             <Animated.View style={[styles.halo, { transform: [{ scale }] }]} />
-            <AppText weight="extrabold" size={34} color={colors.surface} style={styles.centerText}>
+            <AppText weight="extrabold" size={34} color={ON_GRADIENT} style={styles.centerText}>
               Te escucho…
             </AppText>
             <AppText weight="semibold" size={15} color="rgba(255,255,255,0.85)" style={styles.centerText}>
@@ -289,12 +294,12 @@ export default function VoiceScreen() {
         )}
         {(phase === 'starting' || phase === 'processing') && (
           <>
-            <ActivityIndicator color={colors.surface} size="large" />
-            <AppText weight="bold" size={20} color={colors.surface} style={styles.centerText}>
+            <ActivityIndicator color={ON_GRADIENT} size="large" />
+            <AppText weight="bold" size={20} color={ON_GRADIENT} style={styles.centerText}>
               {phase === 'processing' ? 'Creando tus movimientos…' : 'Preparando el micrófono…'}
             </AppText>
             {phase === 'processing' && text.trim() !== '' && (
-              <AppText weight="extrabold" size={28} color={colors.surface} style={styles.centerText}>
+              <AppText weight="extrabold" size={28} color={ON_GRADIENT} style={styles.centerText}>
                 {text.trim()}
               </AppText>
             )}
@@ -326,16 +331,16 @@ export default function VoiceScreen() {
         </Pressable>
         {phase === 'recording' && (
           <Pressable onPress={switchToTyping} style={styles.typeButton} accessibilityLabel="Escribir en vez de hablar">
-            <Feather name="type" size={18} color={colors.surface} />
-            <AppText weight="bold" size={14} color={colors.surface}>
+            <Feather name="type" size={18} color={ON_GRADIENT} />
+            <AppText weight="bold" size={14} color={ON_GRADIENT}>
               Escribir
             </AppText>
           </Pressable>
         )}
         {phase === 'typing' && aiReady && (
           <Pressable onPress={() => setPhase('starting')} style={styles.typeButton} accessibilityLabel="Hablar">
-            <Feather name="mic" size={18} color={colors.surface} />
-            <AppText weight="bold" size={14} color={colors.surface}>
+            <Feather name="mic" size={18} color={ON_GRADIENT} />
+            <AppText weight="bold" size={14} color={ON_GRADIENT}>
               Hablar
             </AppText>
           </Pressable>
@@ -353,7 +358,7 @@ export default function VoiceScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   flex: {
     flex: 1,
   },
@@ -444,4 +449,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
   },
-});
+}));

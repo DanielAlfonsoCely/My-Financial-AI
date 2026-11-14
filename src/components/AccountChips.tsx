@@ -1,9 +1,10 @@
 import { Feather } from '@expo/vector-icons';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 
 import type { AccountWithBalance } from '../db/types';
-import { colors, radius } from '../theme';
+import { radius } from '../theme';
 import { AppText } from './AppText';
+import { makeStyles, useTheme } from './ThemeProvider';
 
 interface Props {
   /** "Sale de", "Entra a". */
@@ -21,6 +22,8 @@ interface Props {
 
 /** A labeled row of account chips for the movement sheet. The selected one goes first. */
 export function AccountChips({ label, accounts, selectedId, onSelect, optional, excludeId, onAdd }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const available = accounts.filter((a) => a.id !== excludeId);
   const selected = available.find((a) => a.id === selectedId) ?? null;
   const ordered = selected ? [selected, ...available.filter((a) => a.id !== selected.id)] : available;
@@ -65,7 +68,7 @@ export function AccountChips({ label, accounts, selectedId, onSelect, optional, 
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   block: {
     gap: 6,
   },
@@ -99,4 +102,4 @@ const styles = StyleSheet.create({
     borderStyle: 'dashed',
     backgroundColor: 'transparent',
   },
-});
+}));

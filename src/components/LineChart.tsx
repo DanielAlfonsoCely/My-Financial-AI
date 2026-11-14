@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
+import { useTheme } from './ThemeProvider';
 
-import { colors } from '../theme';
 
 interface Props {
   /** Values in order of time. Needs at least two to draw a line. */
@@ -14,7 +14,9 @@ interface Props {
 const PAD = 6;
 
 /** A plain line with a soft fill under it and a dot on the last value. No axes: the numbers are above it. */
-export function LineChart({ values, width, height, color = colors.text }: Props) {
+export function LineChart({ values, width, height, color: colorProp }: Props) {
+  const { colors } = useTheme();
+  const color = colorProp ?? colors.text;
   if (values.length < 2 || width <= 0) return <View style={{ width, height }} />;
   const min = Math.min(...values);
   const max = Math.max(...values);

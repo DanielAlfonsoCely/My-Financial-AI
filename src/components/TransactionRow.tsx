@@ -1,11 +1,12 @@
 import { Feather } from '@expo/vector-icons';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import type { TransactionWithCategory } from '../db/types';
 import { formatMoney } from '../lib/money';
 import { parseTags } from '../lib/tags';
-import { colors, radius } from '../theme';
+import { radius } from '../theme';
 import { AppText } from './AppText';
+import { makeStyles, useTheme } from './ThemeProvider';
 
 interface Props {
   transaction: TransactionWithCategory;
@@ -17,6 +18,8 @@ const VISIBLE_TAGS = 2;
 
 /** v2 row: emoji bubble, gray category, bold title, tags below and the amount as plain text. */
 export function TransactionRow({ transaction: t, onPress }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const isIncome = t.kind === 'income';
   const isTransfer = t.kind === 'transfer';
   // A transfer has no category: its small line says where the money went.
@@ -78,7 +81,7 @@ export function TransactionRow({ transaction: t, onPress }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -123,4 +126,4 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     backgroundColor: colors.chip,
   },
-});
+}));

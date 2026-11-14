@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '../src/components/AppText';
@@ -26,8 +26,8 @@ import type { Category } from '../src/db/types';
 import { onCategoryCreated } from '../src/lib/events';
 import { withSystemDialog } from '../src/lib/security';
 import { showToast } from '../src/lib/toast';
-import { categoryPalette, colors, radius } from '../src/theme';
-import { useAccent } from '../src/components/AccentProvider';
+import { categoryPalette, radius } from '../src/theme';
+import { makeStyles, useTheme } from '../src/components/ThemeProvider';
 
 type Step = 'categories' | 'voice' | 'style';
 type Params = { listId?: string; mode?: string; replay?: string };
@@ -44,7 +44,8 @@ const PREVIEW_COLORS = [10, 1, 4, 3].map((i) => categoryPalette[i]);
  * leaving it halfway changes nothing.
  */
 export default function OnboardingScreen() {
-  const { accent, accentSoft } = useAccent();
+  const styles = useStyles();
+  const { colors, accent, accentSoft } = useTheme();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<Params>();
@@ -159,7 +160,7 @@ export default function OnboardingScreen() {
               <View style={[styles.ring, styles.ringMiddle]}>
                 <View style={[styles.ring, styles.ringInner]}>
                   <View style={[styles.micDot, { backgroundColor: accent }]}>
-                    <Feather name="mic" size={26} color={colors.text} />
+                    <Feather name="mic" size={26} color={colors.ink} />
                   </View>
                 </View>
               </View>
@@ -189,7 +190,7 @@ export default function OnboardingScreen() {
               <View style={styles.previewPhone}>
                 <View style={styles.previewTotal}>
                   <View style={[styles.previewDot, { backgroundColor: advanced ? colors.income : colors.textFaint }]}>
-                    <AppText weight="extrabold" size={10} color={colors.surface}>
+                    <AppText weight="extrabold" size={10} color={colors.onText}>
                       {advanced ? '+' : '−'}
                     </AppText>
                   </View>
@@ -243,7 +244,7 @@ export default function OnboardingScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
@@ -370,4 +371,4 @@ const styles = StyleSheet.create({
     borderColor: colors.text,
     backgroundColor: colors.surface,
   },
-});
+}));

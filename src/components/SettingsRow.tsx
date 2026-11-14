@@ -1,9 +1,10 @@
 import { Feather } from '@expo/vector-icons';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
-import { colors, radius } from '../theme';
+import { radius } from '../theme';
 import { AppText } from './AppText';
+import { makeStyles, useTheme } from './ThemeProvider';
 
 interface Props {
   emoji: string;
@@ -19,6 +20,8 @@ interface Props {
 
 /** MonAi-style settings row: emoji in a light gray circle, title and gray subtitle. */
 export function SettingsRow({ emoji, title, subtitle, badge, onPress, right, disabled }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <Pressable
       onPress={onPress}
@@ -53,7 +56,7 @@ export function SettingsRow({ emoji, title, subtitle, badge, onPress, right, dis
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -91,4 +94,4 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: colors.chip,
   },
-});
+}));
