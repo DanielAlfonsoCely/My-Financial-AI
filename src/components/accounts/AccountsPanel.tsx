@@ -28,6 +28,7 @@ import { AppText } from '../AppText';
 import { IconButton } from '../IconButton';
 import { LoadError } from '../LoadError';
 import { PillButton } from '../PillButton';
+import { useAccent } from '../AccentProvider';
 
 const MAX_HEIGHT = 200;
 const MIN_HEIGHT = 70;
@@ -72,6 +73,7 @@ function foreignCaption(account: ValuedAccount): string | null {
 const worth = (account: ValuedAccount) => account.base_balance ?? 0;
 
 export function AccountsPanel({ width }: { width: number }) {
+  const { accent } = useAccent();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const { data, loaded, error, reload } = useQuery(
@@ -239,12 +241,12 @@ export function AccountsPanel({ width }: { width: number }) {
 
       {accounts.length >= 2 && (
         <Pressable
-          style={[styles.transfer, { bottom: insets.bottom + 24 }]}
+          style={[styles.transfer, { backgroundColor: accent }, { bottom: insets.bottom + 24 }]}
           onPress={() => router.push({ pathname: '/transaction', params: { kind: 'transfer' } })}
           accessibilityRole="button"
         >
-          <Feather name="repeat" size={18} color={colors.surface} />
-          <AppText weight="bold" size={15} color={colors.surface}>
+          <Feather name="repeat" size={18} color={colors.text} />
+          <AppText weight="bold" size={15} color={colors.text}>
             Transferir
           </AppText>
         </Pressable>
@@ -335,7 +337,7 @@ function LiabilitiesColumn({ accounts, debt, scale }: { accounts: ValuedAccount[
   return (
     <View style={styles.column}>
       <View style={[styles.outline, styles.outlineDebt, { height: outline }]}>
-        <View style={[styles.bar, styles.creditFill, { height: Math.min(barHeight(debt, scale), outline), backgroundColor: colors.accentSoft }]}>
+        <View style={[styles.bar, styles.creditFill, { height: Math.min(barHeight(debt, scale), outline), backgroundColor: colors.expenseSoft }]}>
           <AppText size={24}>💳</AppText>
           <AppText weight="bold" size={15}>
             {formatCompact(debt)}
@@ -655,7 +657,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 22,
     height: 52,
     borderRadius: radius.pill,
-    backgroundColor: '#2C2C2E',
     elevation: 4,
   },
 });

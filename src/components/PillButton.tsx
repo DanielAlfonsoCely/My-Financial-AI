@@ -1,30 +1,80 @@
 import { Feather } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { ActivityIndicator, Pressable, type StyleProp, StyleSheet, type ViewStyle } from 'react-native';
 
 import { colors, radius } from '../theme';
+import { useAccent } from './AccentProvider';
 import { AppText } from './AppText';
+
+type Variant = 'primary' | 'secondary' | 'danger';
 
 interface Props {
   label: string;
   onPress: () => void;
-  icon?: ComponentProps<typeof Feather>['name'];
+  /** Feather icon before the label; `null` for none. */
+  icon?: ComponentProps<typeof Feather>['name'] | null;
   disabled?: boolean;
+  busy?: boolean;
+  /** primary: app color with Tinta text. secondary: gray chip. danger: red with white text. */
+  variant?: Variant;
+  /** Grows to fill its row (sheet buttons) instead of hugging the label. */
+  wide?: boolean;
+  /** Taller button for the main action at the bottom of a sheet ("Guardar", "Listo"). */
+  large?: boolean;
+  style?: StyleProp<ViewStyle>;
+  accessibilityLabel?: string;
 }
 
-/** Small dark centered button of the onboarding ("→ Guardar", "→ Continuar", "→ Siguiente"). */
-export function PillButton({ label, onPress, icon = 'arrow-right', disabled }: Props) {
+/** The app's button. The main one is the pastel app color with Tinta text (white would not be readable). */
+export function PillButton({
+  label,
+  onPress,
+  icon = 'arrow-right',
+  disabled,
+  busy,
+  variant = 'primary',
+  wide,
+  large,
+  style,
+  accessibilityLabel,
+}: Props) {
+  const { accent } = useAccent();
+  const off = disabled || busy;
+  const background = off
+    ? colors.chip
+    : variant === 'primary'
+      ? accent
+      : variant === 'danger'
+        ? colors.danger
+        : colors.chip;
+  const ink = off ? colors.textFaint : variant === 'danger' ? colors.surface : colors.text;
+
   return (
     <Pressable
       onPress={onPress}
-      disabled={disabled}
-      style={({ pressed }) => [styles.button, disabled && styles.disabled, pressed && styles.pressed]}
+      disabled={off}
+      style={({ pressed }) => [
+        styles.button,
+        large && styles.large,
+        wide && styles.wide,
+        { backgroundColor: background },
+        pressed && styles.pressed,
+        style,
+      ]}
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityState={{ disabled: !!off, busy: !!busy }}
     >
-      <Feather name={icon} size={16} color={disabled ? colors.textMuted : colors.surface} />
-      <AppText weight="bold" size={15} color={disabled ? colors.textMuted : colors.surface}>
-        {label}
-      </AppText>
+      {busy ? (
+        <ActivityIndicator color={colors.text} />
+      ) : (
+        <>
+          {icon && <Feather name={icon} size={large ? 18 : 16} color={ink} />}
+          <AppText weight="bold" size={large ? 17 : 15} color={ink}>
+            {label}
+          </AppText>
+        </>
+      )}
     </Pressable>
   );
 }
@@ -34,14 +84,18 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 8,
     paddingHorizontal: 20,
-    height: 46,
+    height: 48,
     borderRadius: radius.md,
-    backgroundColor: '#2C2C2E',
   },
-  disabled: {
-    backgroundColor: '#E6E6E9',
+  large: {
+    height: 56,
+  },
+  wide: {
+    flex: 1,
+    alignSelf: 'stretch',
   },
   pressed: {
     opacity: 0.8,

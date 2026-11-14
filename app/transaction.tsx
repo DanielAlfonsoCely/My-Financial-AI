@@ -1,9 +1,8 @@
 import { Feather } from '@expo/vector-icons';
-import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, type HostInstance, Keyboard, Pressable, ScrollView, StyleSheet, TextInput, type TextInputInstance, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type HostInstance, Keyboard, Pressable, ScrollView, StyleSheet, TextInput, type TextInputInstance, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { containsAmount, parseFreeText } from '../src/ai/localParser';
@@ -23,6 +22,7 @@ import {
   getSetting,
   getTransaction,
   listAccounts,
+  listActiveDays,
   listCategories,
   listTags,
   saveTransaction,
@@ -33,13 +33,16 @@ import { useCurrentList } from '../src/hooks/useData';
 import { useKeyboardInset } from '../src/hooks/useKeyboardInset';
 import { balanceAfter, type MovementMoney } from '../src/lib/accounts';
 import { checkBudgetAlerts } from '../src/lib/budgetAlert';
-import { dayLabel, withCurrentTime } from '../src/lib/dates';
+import { dateTimeLabel, dayLabel, sourceLabel, withCurrentTime } from '../src/lib/dates';
 import { onCategoryCreated, onDataChanged } from '../src/lib/events';
 import { DEFAULT_CURRENCY, formatMoney } from '../src/lib/money';
 import { REPEAT_OPTIONS, type Repeat, repeatLabel } from '../src/lib/recurrence';
 import { parseTags } from '../src/lib/tags';
 import { showToast } from '../src/lib/toast';
 import { colors, fonts, radius } from '../src/theme';
+import { confirm } from '../src/lib/confirm';
+import { DateSheet } from '../src/components/DateSheet';
+import { useAccent } from '../src/components/AccentProvider';
 
 type Params = { id?: string; kind?: string; categoryId?: string; accountId?: string };
 
@@ -50,6 +53,7 @@ function initialKind(value: string | undefined): TransactionKind {
 }
 
 export default function TransactionScreen() {
+  const { accent, accentSoft, accentDeep } = useAccent();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<Params>();
@@ -71,6 +75,8 @@ export default function TransactionScreen() {
   const [date, setDate] = useState(() => new Date());
   const [repeat, setRepeat] = useState<Repeat>('once');
   const [tags, setTags] = useState<string[]>([]);
+  const [info, setInfo] = useState<{ createdAt: number; source: string } | null>(null);
+  const [infoOpen, setInfoOpen] = useState(false);
   const [recurringId, setRecurringId] = useState<string | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [knownTags, setKnownTags] = useState<string[]>([]);
@@ -114,6 +120,7 @@ export default function TransactionScreen() {
         setCategoryId(t.category_id);
         setDate(new Date(t.occurred_at));
         setTags(parseTags(t.tags));
+        setInfo({ createdAt: t.created_at, source: t.source });
         userPicked.current = true;
         // Voice entries were categorized by the AI: correcting them teaches it.
         if (t.source === 'voice' && t.category_id) setSuggestion({ categoryId: t.category_id, source: 'ai' });
@@ -167,7 +174,7 @@ export default function TransactionScreen() {
   const ofKind = useMemo(() => categories.filter((c) => c.kind === kind), [categories, kind]);
   const amount = Number(digits || '0');
   const isTransfer = kind === 'transfer';
-  const tint = kind === 'income' ? colors.income : isTransfer ? colors.text : colors.accent;
+  const tint = kind === 'income' ? colors.income : isTransfer ? colors.text : colors.expense;
   // An archived account (or the remembered one, if it was deleted) is simply not offered.
   const from = accounts.find((a) => a.id === accountId) ?? null;
   const to = accounts.find((a) => a.id === toAccountId) ?? null;
@@ -249,17 +256,15 @@ export default function TransactionScreen() {
     setCategoryId(id);
   };
 
+  const [dateOpen, setDateOpen] = useState(false);
   const pickDate = () => {
     Keyboard.dismiss();
-    DateTimePickerAndroid.open({
-      value: date,
-      mode: 'date',
-      maximumDate: new Date(),
-      onChange: (event, selected) => {
-        if (event.type === 'set' && selected) setDate(withCurrentTime(selected, date));
-      },
-    });
+    setDateOpen(true);
   };
+  const loadMarked = useCallback(
+    (month: Date) => (listId ? listActiveDays(db, listId, month.getTime(), new Date(month.getFullYear(), month.getMonth() + 1, 1).getTime()) : Promise.resolve(new Set<number>())),
+    [db, listId],
+  );
 
   const openRepeat = () => {
     Keyboard.dismiss();
@@ -319,7 +324,7 @@ export default function TransactionScreen() {
       if (!isTransfer) void checkBudgetAlerts(db, [{ id: savedId, alreadyCounted }]);
     } catch (error) {
       setSaving(false);
-      Alert.alert('No se pudo guardar', error instanceof Error ? error.message : String(error));
+      showToast({ kind: 'error', title: 'No se pudo guardar', subtitle: error instanceof Error ? error.message : String(error) });
       return;
     }
 
@@ -327,26 +332,19 @@ export default function TransactionScreen() {
     const corrected = !isTransfer && suggestion && categoryId && categoryId !== suggestion.categoryId && input.title;
     if (corrected) {
       const chosen = categories.find((c) => c.id === categoryId);
-      Alert.alert(
-        '¿Recordar esta corrección?',
-        `La próxima vez que escribas algo parecido a "${input.title}", lo pondré en ${chosen?.emoji ?? ''} ${chosen?.name ?? 'esta categoría'}.`,
-        [
-          { text: 'No', style: 'cancel', onPress: () => finish(input) },
-          {
-            text: 'Recordar',
-            onPress: async () => {
-              try {
-                await createAiRule(db, listId, input.title, categoryId);
-              } catch {
-                // The movement is already saved; a missing rule is not worth blocking the user.
-              } finally {
-                finish(input);
-              }
-            },
-          },
-        ],
-        { cancelable: false },
-      );
+      void confirm({ title: '¿Recordar esta corrección?', message: `La próxima vez que escribas algo parecido a "${input.title}", lo pondré en ${chosen?.emoji ?? ''} ${chosen?.name ?? 'esta categoría'}.`, confirmLabel: 'Recordar', cancelLabel: 'No' }).then(async (ok) => {
+        if (!ok) {
+          finish(input);
+          return;
+        }
+        try {
+          await createAiRule(db, listId, input.title, categoryId);
+        } catch {
+          // The movement is already saved; a missing rule is not worth blocking the user.
+        } finally {
+          finish(input);
+        }
+      });
       return;
     }
     finish(input);
@@ -359,17 +357,11 @@ export default function TransactionScreen() {
 
   const remove = () => {
     if (!editingId) return;
-    Alert.alert('Eliminar movimiento', '¿Seguro? Esta acción no se puede deshacer.', [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Eliminar',
-        style: 'destructive',
-        onPress: async () => {
-          await deleteTransaction(db, editingId);
-          router.back();
-        },
-      },
-    ]);
+    void confirm({ title: 'Eliminar movimiento', message: '¿Seguro? Esta acción no se puede deshacer.', confirmLabel: 'Eliminar', destructive: true }).then(async (ok) => {
+      if (!ok) return;
+      await deleteTransaction(db, editingId);
+      router.back();
+    });
   };
 
   return (
@@ -378,7 +370,7 @@ export default function TransactionScreen() {
         <View style={styles.segment}>
           {(['expense', 'income', 'transfer'] as const).map((k) => {
             const active = kind === k;
-            const color = k === 'income' ? colors.income : k === 'transfer' ? colors.text : colors.accent;
+            const color = k === 'income' ? colors.income : k === 'transfer' ? colors.text : colors.expense;
             return (
               <Pressable
                 key={k}
@@ -494,13 +486,34 @@ export default function TransactionScreen() {
         {!tagMode && tags.length > 0 && (
           <Pressable onPress={() => setTagMode(true)} style={styles.tagsPreview}>
             {tags.map((t) => (
-              <View key={t} style={styles.tagChip}>
-                <AppText weight="semibold" size={12} color={colors.textMuted}>
+              <View key={t} style={[styles.tagChip, { backgroundColor: accentSoft }]}>
+                <AppText weight="bold" size={12} color={accentDeep}>
                   #{t}
                 </AppText>
               </View>
             ))}
           </Pressable>
+        )}
+
+        {info && (
+          <View>
+            <Pressable onPress={() => setInfoOpen((v) => !v)} style={styles.infoToggle} accessibilityRole="button" accessibilityState={{ expanded: infoOpen }}>
+              <AppText weight="semibold" size={13} color={colors.textMuted}>
+                Más información
+              </AppText>
+              <Feather name={infoOpen ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} />
+            </Pressable>
+            {infoOpen && (
+              <View style={styles.infoBody}>
+                <AppText size={13} color={colors.textMuted}>
+                  Registrado · {dateTimeLabel(new Date(info.createdAt))}
+                </AppText>
+                <AppText size={13} color={colors.textMuted}>
+                  Origen · {sourceLabel(info.source)}
+                </AppText>
+              </View>
+            )}
+          </View>
         )}
       </ScrollView>
 
@@ -514,9 +527,9 @@ export default function TransactionScreen() {
                 #
               </AppText>
             </Pressable>
-            <Pressable onPress={save} disabled={!canSave} style={[styles.saveButton, !canSave && styles.disabled]}>
-              <Feather name="check" size={20} color={colors.surface} />
-              <AppText weight="bold" size={17} color={colors.surface}>
+            <Pressable onPress={save} disabled={!canSave} style={[styles.saveButton, { backgroundColor: accent }, !canSave && styles.disabled]}>
+              <Feather name="check" size={20} color={colors.text} />
+              <AppText weight="bold" size={17} color={colors.text}>
                 Guardar
               </AppText>
             </Pressable>
@@ -535,11 +548,29 @@ export default function TransactionScreen() {
           onPress: () => setRepeat(o.value),
         }))}
       />
+      <DateSheet
+        visible={dateOpen}
+        onClose={() => setDateOpen(false)}
+        value={date}
+        onPick={(day) => setDate(withCurrentTime(day, date))}
+        loadMarked={loadMarked}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  infoToggle: {
+    height: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    alignSelf: 'flex-start',
+  },
+  infoBody: {
+    gap: 4,
+    paddingBottom: 8,
+  },
   screen: {
     flex: 1,
     backgroundColor: colors.background,
@@ -554,13 +585,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 10,
   },
-  softShadow: {
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-  },
+  // No shadow on round buttons: the contrast is surface vs background.
+  softShadow: {},
   segment: {
     flexDirection: 'row',
     backgroundColor: colors.chip,
@@ -656,7 +682,6 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 56,
     borderRadius: radius.md,
-    backgroundColor: '#2C2C2E',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

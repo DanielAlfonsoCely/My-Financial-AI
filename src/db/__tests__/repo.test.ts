@@ -12,6 +12,7 @@ import {
   CategoryInUseError,
   getRecurring,
   getTransaction,
+  listActiveDays,
   listTransactionAmounts,
   loadCategoryChoices,
   materializeRecurring,
@@ -338,5 +339,23 @@ describe('categorías ocultas que tienen movimientos', () => {
     await setBudget(db, LIST, 'cat-hogar', 100_000);
     const id = await createTransaction(db, LIST, expense(50_000, { category_id: 'cat-hogar' }));
     expect(await budgetAlertFor(db, id, 0, NOW)).toMatchObject({ name: 'Hogar', percent: 90 });
+  });
+});
+
+describe('listActiveDays', () => {
+  it('returns the local days with live movements in the range, once each', async () => {
+    const db = await freshDb();
+    const nov10Morning = new Date(2026, 10, 10, 8, 0).getTime();
+    const nov10Night = new Date(2026, 10, 10, 23, 30).getTime();
+    const nov3 = new Date(2026, 10, 3, 12, 0).getTime();
+    const oct31 = new Date(2026, 9, 31, 12, 0).getTime();
+    await createTransaction(db, LIST, expense(1_000, { occurred_at: nov10Morning }));
+    await createTransaction(db, LIST, expense(2_000, { occurred_at: nov10Night }));
+    await createTransaction(db, LIST, expense(3_000, { occurred_at: oct31 }));
+    const deleted = await createTransaction(db, LIST, expense(4_000, { occurred_at: nov3 }));
+    await db.runAsync('UPDATE transactions SET deleted_at = 1 WHERE id = ?', deleted);
+
+    const days = await listActiveDays(db, LIST, new Date(2026, 10, 1).getTime(), new Date(2026, 11, 1).getTime());
+    expect([...days]).toEqual([new Date(2026, 10, 10).getTime()]);
   });
 });

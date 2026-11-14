@@ -1,9 +1,8 @@
 import { Feather } from '@expo/vector-icons';
-import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '../src/components/AppText';
@@ -18,6 +17,9 @@ import { lookupQuote, refreshPrices, searchSymbols } from '../src/prices/service
 import type { SymbolMatch } from '../src/prices/types';
 import { showToast } from '../src/lib/toast';
 import { colors, fonts, radius } from '../src/theme';
+import { confirm } from '../src/lib/confirm';
+import { DateSheet } from '../src/components/DateSheet';
+import { useAccent } from '../src/components/AccentProvider';
 
 type Params = { accountId: string; id?: string; instrumentId?: string };
 type Chosen = InstrumentInput & { id?: string };
@@ -35,6 +37,7 @@ const decimalInput = (text: string) => text.replace(/[^\d.,]/g, '').slice(0, 14)
  * day and time of the order. Buying takes the money out of the account's free cash.
  */
 export default function TradeScreen() {
+  const { accent } = useAccent();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardInset();
@@ -145,27 +148,12 @@ export default function TradeScreen() {
     setMatches([]);
   };
 
+  const [dateOpen, setDateOpen] = useState(false);
   const pickDate = () => {
     Keyboard.dismiss();
-    DateTimePickerAndroid.open({
-      value: date,
-      mode: 'date',
-      maximumDate: new Date(),
-      onChange: (event, day) => {
-        if (event.type !== 'set' || !day) return;
-        // Then the time: the order's hour is what sets the price.
-        DateTimePickerAndroid.open({
-          value: date,
-          mode: 'time',
-          is24Hour: false,
-          onChange: (timeEvent, time) => {
-            const hours = timeEvent.type === 'set' && time ? time : date;
-            setDate(new Date(day.getFullYear(), day.getMonth(), day.getDate(), hours.getHours(), hours.getMinutes()));
-          },
-        });
-      },
-    });
+    setDateOpen(true);
   };
+
 
   const save = async () => {
     if (!canSave || !chosen || !quantityE6 || !priceE4 || !account) return;
@@ -183,27 +171,21 @@ export default function TradeScreen() {
       router.back();
     } catch (error) {
       setSaving(false);
-      Alert.alert('No se pudo guardar', error instanceof Error ? error.message : String(error));
+      showToast({ kind: 'error', title: 'No se pudo guardar', subtitle: error instanceof Error ? error.message : String(error) });
     }
   };
 
   const remove = () => {
     if (!editingId) return;
-    Alert.alert('Borrar operación', 'El saldo libre y las posiciones se recalculan sin ella.', [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Borrar',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await deleteTrade(db, editingId);
-            router.back();
-          } catch (error) {
-            Alert.alert('No se pudo borrar', error instanceof Error ? error.message : String(error));
-          }
-        },
-      },
-    ]);
+    void confirm({ title: 'Borrar operación', message: 'El saldo libre y las posiciones se recalculan sin ella.', confirmLabel: 'Borrar', destructive: true }).then(async (ok) => {
+      if (!ok) return;
+      try {
+        await deleteTrade(db, editingId);
+        router.back();
+      } catch (error) {
+        showToast({ kind: 'error', title: 'No se pudo borrar', subtitle: error instanceof Error ? error.message : String(error) });
+      }
+    });
   };
 
   const field = (label: string, value: string, onChange: (text: string) => void, placeholder: string) => (
@@ -349,14 +331,15 @@ export default function TradeScreen() {
       </ScrollView>
 
       <View style={[styles.bottom, { paddingBottom: keyboard.inset > 0 ? 12 : insets.bottom + 12 }]}>
-        <Pressable onPress={save} disabled={!canSave} style={[styles.saveButton, !canSave && styles.disabled]}>
-          <Feather name="check" size={20} color={colors.surface} />
-          <AppText weight="bold" size={17} color={colors.surface}>
+        <Pressable onPress={save} disabled={!canSave} style={[styles.saveButton, { backgroundColor: accent }, !canSave && styles.disabled]}>
+          <Feather name="check" size={20} color={colors.text} />
+          <AppText weight="bold" size={17} color={colors.text}>
             Guardar {side === 'buy' ? 'compra' : 'venta'}
           </AppText>
         </Pressable>
       </View>
       <View style={{ height: keyboard.inset }} />
+      <DateSheet visible={dateOpen} onClose={() => setDateOpen(false)} value={date} onPick={setDate} title="¿Cuándo fue la orden?" withTime />
     </View>
   );
 }

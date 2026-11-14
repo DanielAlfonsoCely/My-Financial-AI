@@ -2,7 +2,7 @@ import { Feather } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '../src/components/AppText';
@@ -10,9 +10,13 @@ import { ScreenHeader } from '../src/components/ScreenHeader';
 import { createAccountGroup, deleteAccountGroup, listAccountGroups, moveAccountGroup, updateAccountGroup } from '../src/db/repo';
 import { useKeyboardInset } from '../src/hooks/useKeyboardInset';
 import { colors, fonts, radius } from '../src/theme';
+import { showToast } from '../src/lib/toast';
+import { confirm } from '../src/lib/confirm';
+import { useAccent } from '../src/components/AccentProvider';
 
 /** Create, rename, reorder or delete a group of accounts ("Efectivo", "Bancos"). */
 export default function AccountGroupScreen() {
+  const { accent } = useAccent();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardInset();
@@ -38,27 +42,21 @@ export default function AccountGroupScreen() {
       else await createAccountGroup(db, name, emoji);
       router.back();
     } catch (error) {
-      Alert.alert('No se pudo guardar', error instanceof Error ? error.message : String(error));
+      showToast({ kind: 'error', title: 'No se pudo guardar', subtitle: error instanceof Error ? error.message : String(error) });
     }
   };
 
   const remove = () => {
     if (!editingId) return;
-    Alert.alert(`Eliminar "${name}"`, 'Sus cuentas no se borran: quedan sin grupo.', [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Eliminar',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await deleteAccountGroup(db, editingId);
-            router.back();
-          } catch (error) {
-            Alert.alert('No se pudo eliminar', error instanceof Error ? error.message : String(error));
-          }
-        },
-      },
-    ]);
+    void confirm({ title: `Eliminar "${name}"`, message: 'Sus cuentas no se borran: quedan sin grupo.', confirmLabel: 'Eliminar', destructive: true }).then(async (ok) => {
+      if (!ok) return;
+      try {
+        await deleteAccountGroup(db, editingId);
+        router.back();
+      } catch (error) {
+        showToast({ kind: 'error', title: 'No se pudo eliminar', subtitle: error instanceof Error ? error.message : String(error) });
+      }
+    });
   };
 
   return (
@@ -112,9 +110,9 @@ export default function AccountGroupScreen() {
       </View>
 
       <View style={[styles.bottom, { paddingBottom: keyboard.inset > 0 ? 12 : insets.bottom + 12 }]}>
-        <Pressable onPress={save} disabled={!name.trim()} style={[styles.saveButton, !name.trim() && styles.disabled]}>
-          <Feather name="check" size={20} color={colors.surface} />
-          <AppText weight="bold" size={17} color={colors.surface}>
+        <Pressable onPress={save} disabled={!name.trim()} style={[styles.saveButton, { backgroundColor: accent }, !name.trim() && styles.disabled]}>
+          <Feather name="check" size={20} color={colors.text} />
+          <AppText weight="bold" size={17} color={colors.text}>
             Guardar
           </AppText>
         </Pressable>
@@ -183,7 +181,6 @@ const styles = StyleSheet.create({
   saveButton: {
     height: 56,
     borderRadius: radius.md,
-    backgroundColor: '#2C2C2E',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

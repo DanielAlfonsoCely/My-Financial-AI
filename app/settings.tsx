@@ -2,7 +2,7 @@ import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { type ReactNode, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getApiKey } from '../src/ai/config';
@@ -17,6 +17,9 @@ import { exportCsv } from '../src/lib/csv';
 import { withSystemDialog } from '../src/lib/security';
 import { useLock } from '../src/security/LockProvider';
 import { colors } from '../src/theme';
+import { showToast } from '../src/lib/toast';
+import { notice } from '../src/lib/confirm';
+import { Toggle } from '../src/components/Toggle';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -27,10 +30,6 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       <View style={styles.section}>{children}</View>
     </>
   );
-}
-
-function Toggle({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
-  return <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.income, false: colors.border }} thumbColor={colors.surface} />;
 }
 
 /** "Configuración" (Video Yt/16–22, TikTok/03) with the rows that make sense for this app. */
@@ -54,7 +53,7 @@ export default function SettingsScreen() {
       // Share sheet and file picker leave the app for a moment; that must not lock it.
       await withSystemDialog(task);
     } catch (error) {
-      Alert.alert(errorTitle, error instanceof Error ? error.message : String(error));
+      showToast({ kind: 'error', title: errorTitle, subtitle: error instanceof Error ? error.message : String(error) });
     } finally {
       setBusy(false);
     }
@@ -65,10 +64,7 @@ export default function SettingsScreen() {
       const summary = await pickAndImportBackup(db);
       if (summary) {
         const skipped = summary.skipped > 0 ? `\n${summary.skipped} registros inválidos se omitieron.` : '';
-        Alert.alert(
-          'Respaldo importado',
-          `${summary.transactions} movimientos, ${summary.categories} categorías y ${summary.other} otros datos nuevos o actualizados.${skipped}`,
-        );
+        void notice('Respaldo importado', `${summary.transactions} movimientos, ${summary.categories} categorías y ${summary.other} otros datos nuevos o actualizados.${skipped}`);
       }
     }, 'No se pudo importar');
 
@@ -102,14 +98,14 @@ export default function SettingsScreen() {
           <SettingsRow
             emoji="➕"
             title="Mostrar ingresos"
-            right={<Toggle value={settings.showIncome} onChange={(v) => setSetting(db, SETTING_SHOW_INCOME, String(v))} />}
+            right={<Toggle value={settings.showIncome} onValueChange={(v) => setSetting(db, SETTING_SHOW_INCOME, String(v))} />}
           />
           {settings.showIncome && (
             <SettingsRow
               emoji="⤵️"
               title="Acumulado"
               subtitle="Mostrar el total de todos los meses en lugar del mes actual solamente"
-              right={<Toggle value={settings.accumulated} onChange={(v) => setSetting(db, SETTING_ACCUMULATED, String(v))} />}
+              right={<Toggle value={settings.accumulated} onValueChange={(v) => setSetting(db, SETTING_ACCUMULATED, String(v))} />}
             />
           )}
           <SettingsRow emoji="🤖" title="Mejoras de IA" subtitle={inList} onPress={() => router.push('/ai-rules')} />
@@ -129,6 +125,7 @@ export default function SettingsScreen() {
         </Section>
 
         <Section title="Más">
+          <SettingsRow emoji="🎨" title="Apariencia" subtitle="Tema y color de la app" onPress={() => router.push('/appearance')} />
           <SettingsRow
             emoji="👋"
             title="Ver la bienvenida otra vez"

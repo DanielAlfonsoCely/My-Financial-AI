@@ -2,7 +2,7 @@ import { Feather } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AmountInput } from '../src/components/AmountInput';
@@ -13,12 +13,15 @@ import { getCategory, listBudgets, setBudget, updateCategory } from '../src/db/r
 import type { Category } from '../src/db/types';
 import { useKeyboardInset } from '../src/hooks/useKeyboardInset';
 import { categoryPalette, colors } from '../src/theme';
+import { showToast } from '../src/lib/toast';
+import { useAccent } from '../src/components/AccentProvider';
 
 /**
  * Edit one budget (TikTok/04): ✕ on the left, ✓ in a yellow-green circle on the right, the category
  * name, its emoji in a colored square, "Cambiar color del presupuesto" and the amount.
  */
 export default function BudgetScreen() {
+  const { accent } = useAccent();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardInset();
@@ -50,7 +53,7 @@ export default function BudgetScreen() {
       }
       router.back();
     } catch (error) {
-      Alert.alert('No se pudo guardar', error instanceof Error ? error.message : String(error));
+      showToast({ kind: 'error', title: 'No se pudo guardar', subtitle: error instanceof Error ? error.message : String(error) });
     }
   };
 
@@ -58,7 +61,7 @@ export default function BudgetScreen() {
     <View style={[styles.screen, { paddingTop: insets.top + 8 }]} onLayout={keyboard.onLayout}>
       <View style={styles.header}>
         <IconButton icon="x" label="Cerrar" background={colors.surface} style={headerButtonShadow} onPress={() => router.back()} />
-        <Pressable onPress={save} style={styles.confirm} accessibilityLabel="Guardar">
+        <Pressable onPress={save} style={[styles.confirm, { backgroundColor: accent }]} accessibilityLabel="Guardar">
           <Feather name="check" size={20} color={colors.text} />
         </Pressable>
       </View>
@@ -108,7 +111,6 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#E3F07A',
     alignItems: 'center',
     justifyContent: 'center',
   },

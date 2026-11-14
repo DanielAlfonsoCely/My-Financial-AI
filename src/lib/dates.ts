@@ -55,3 +55,25 @@ export function withCurrentTime(day: Date, now = new Date()): Date {
     now.getHours(), now.getMinutes(), now.getSeconds(),
   );
 }
+
+/** "12 nov 2026, 3:05 p. m.": when a row was registered (only shown under "Más información"). */
+export function dateTimeLabel(date: Date): string {
+  const hour = date.getHours() % 12 || 12;
+  const half = date.getHours() < 12 ? 'a. m.' : 'p. m.';
+  return `${date.getDate()} ${MONTHS_SHORT[date.getMonth()]} ${date.getFullYear()}, ${hour}:${String(date.getMinutes()).padStart(2, '0')} ${half}`;
+}
+
+const SOURCE_LABELS: Record<string, string> = {
+  manual: 'A mano',
+  voice: 'Por voz',
+  notification: 'Notificación',
+  sms: 'SMS',
+  ocr: 'Foto de recibo',
+  import: 'Importado',
+  recurring: 'Recurrente',
+};
+
+/** How a movement got into the app, in words. */
+export function sourceLabel(source: string): string {
+  return SOURCE_LABELS[source] ?? source;
+}

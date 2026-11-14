@@ -1,6 +1,6 @@
 import { Feather } from '@expo/vector-icons';
 import { useSQLiteContext } from 'expo-sqlite';
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '../src/components/AppText';
@@ -12,6 +12,7 @@ import { formatMoney } from '../src/lib/money';
 import { REPEAT_OPTIONS } from '../src/lib/recurrence';
 import { parseTags } from '../src/lib/tags';
 import { colors, radius } from '../src/theme';
+import { confirm } from '../src/lib/confirm';
 
 function shortDate(ms: number): string {
   const d = new Date(ms);
@@ -29,10 +30,10 @@ export default function RecurringScreen() {
   const { data: items, error, reload } = useQuery(() => listRecurring(db, listId), [] as RecurringWithCategory[], [db, listId]);
 
   const stop = (r: RecurringWithCategory) => {
-    Alert.alert('Dejar de repetir', `"${r.title || r.category_name || 'Este movimiento'}" ya no se agregará automáticamente. Los movimientos que ya se crearon se quedan.`, [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Dejar de repetir', style: 'destructive', onPress: () => deleteRecurring(db, r.id) },
-    ]);
+    void confirm({ title: 'Dejar de repetir', message: `"${r.title || r.category_name || 'Este movimiento'}" ya no se agregará automáticamente. Los movimientos que ya se crearon se quedan.`, confirmLabel: 'Dejar de repetir', destructive: true }).then(async (ok) => {
+      if (!ok) return;
+      await deleteRecurring(db, r.id);
+    });
   };
 
   return (

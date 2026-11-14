@@ -1,6 +1,6 @@
 import { Feather } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AI_MODELS, getApiKey, getModel, maskKey, setApiKey, setModel } from '../src/ai/config';
@@ -8,12 +8,16 @@ import { AiError, testConnection } from '../src/ai/pipeline';
 import { AppText } from '../src/components/AppText';
 import { ScreenHeader } from '../src/components/ScreenHeader';
 import { colors, fonts, radius } from '../src/theme';
+import { showToast } from '../src/lib/toast';
+import { confirm, notice } from '../src/lib/confirm';
+import { useAccent } from '../src/components/AccentProvider';
 
 /**
  * Gemini key and model. The key is stored encrypted in the phone (SecureStore), never in the repo
  * or in backups. Get one free at aistudio.google.com/apikey.
  */
 export default function AiSettingsScreen() {
+  const { accent } = useAccent();
   const insets = useSafeAreaInsets();
   const [saved, setSaved] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
@@ -34,20 +38,15 @@ export default function AiSettingsScreen() {
       await setApiKey(key);
       setSaved(key);
       setDraft('');
-      Alert.alert('Listo', 'La clave funciona. Ya puedes usar la voz, el chat y la IA.');
+      void notice('Listo', 'La clave funciona. Ya puedes usar la voz, el chat y la IA.');
     } catch (error) {
       const message = error instanceof AiError ? error.message : 'No se pudo probar la clave.';
-      Alert.alert('La clave no funcionó', message, [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Guardar igual',
-          onPress: async () => {
-            await setApiKey(key);
-            setSaved(key);
-            setDraft('');
-          },
-        },
-      ]);
+      void confirm({ title: 'La clave no funcionó', message, confirmLabel: 'Guardar igual' }).then(async (ok) => {
+        if (!ok) return;
+        await setApiKey(key);
+        setSaved(key);
+        setDraft('');
+      });
     } finally {
       setTesting(false);
     }
@@ -58,26 +57,20 @@ export default function AiSettingsScreen() {
     setTesting(true);
     try {
       await testConnection(saved, model);
-      Alert.alert('Todo bien', 'Gemini respondió correctamente.');
+      void notice('Todo bien', 'Gemini respondió correctamente.');
     } catch (error) {
-      Alert.alert('No funcionó', error instanceof AiError ? error.message : String(error));
+      showToast({ kind: 'error', title: 'No funcionó', subtitle: error instanceof AiError ? error.message : String(error) });
     } finally {
       setTesting(false);
     }
   };
 
   const remove = () => {
-    Alert.alert('Quitar la clave', 'La voz, el chat y la IA dejarán de funcionar hasta que pongas otra.', [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Quitar',
-        style: 'destructive',
-        onPress: async () => {
-          await setApiKey('');
-          setSaved(null);
-        },
-      },
-    ]);
+    void confirm({ title: 'Quitar la clave', message: 'La voz, el chat y la IA dejarán de funcionar hasta que pongas otra.', confirmLabel: 'Quitar', destructive: true }).then(async (ok) => {
+      if (!ok) return;
+      await setApiKey('');
+      setSaved(null);
+    });
   };
 
   const chooseModel = async (id: string) => {
@@ -121,8 +114,8 @@ export default function AiSettingsScreen() {
             style={styles.input}
           />
           <View style={styles.buttons}>
-            <Pressable onPress={save} disabled={!draft.trim() || testing} style={[styles.button, styles.primary, (!draft.trim() || testing) && styles.disabled]}>
-              <AppText weight="bold" size={15} color={colors.surface}>
+            <Pressable onPress={save} disabled={!draft.trim() || testing} style={[styles.button, styles.primary, { backgroundColor: accent }, (!draft.trim() || testing) && styles.disabled]}>
+              <AppText weight="bold" size={15} color={colors.text}>
                 Probar y guardar
               </AppText>
             </Pressable>
@@ -210,7 +203,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   primary: {
-    backgroundColor: '#2C2C2E',
   },
   secondary: {
     backgroundColor: colors.chip,

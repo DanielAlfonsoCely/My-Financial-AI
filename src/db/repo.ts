@@ -417,6 +417,23 @@ export function listTransactionsInRange(
   );
 }
 
+/** Local-midnight epoch ms of every day in [start, end) that has a live movement in the list (calendar dots). */
+export async function listActiveDays(db: SQLiteDatabase, listId: string, start: number, end: number): Promise<Set<number>> {
+  const rows = await db.getAllAsync<{ occurred_at: number }>(
+    `SELECT occurred_at FROM transactions
+     WHERE deleted_at IS NULL AND list_id = ? AND occurred_at >= ? AND occurred_at < ?`,
+    listId,
+    start,
+    end,
+  );
+  const days = new Set<number>();
+  for (const { occurred_at } of rows) {
+    const d = new Date(occurred_at);
+    days.add(new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime());
+  }
+  return days;
+}
+
 /** Most recent transactions of a list (for AI context and category history). */
 export function listRecentTransactions(db: SQLiteDatabase, listId: string, limit: number): Promise<TransactionWithCategory[]> {
   return db.getAllAsync<TransactionWithCategory>(

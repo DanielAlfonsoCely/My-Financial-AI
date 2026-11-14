@@ -44,6 +44,7 @@ import { matchesAllWords } from '../src/lib/text';
 import { colors, radius } from '../src/theme';
 import { LoadError } from '../src/components/LoadError';
 import { useToday } from '../src/hooks/useToday';
+import { useAccent } from '../src/components/AccentProvider';
 
 interface DaySection {
   title: string;
@@ -124,6 +125,7 @@ type KindFilter = 'all' | Kind;
 const KIND_FILTER_LABEL: Record<KindFilter, string> = { all: 'Ingresos y gastos', expense: 'Solo gastos', income: 'Solo ingresos' };
 
 function HomePage({ width }: { width: number }) {
+  const { accent } = useAccent();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardInset();
@@ -196,7 +198,7 @@ function HomePage({ width }: { width: number }) {
     positive = false;
   }
   const neutral = !settings.showIncome && !selectedBar && !searching;
-  const signColor = neutral ? colors.textFaint : positive ? colors.income : colors.accent;
+  const signColor = neutral ? colors.textFaint : positive ? colors.income : colors.expense;
 
   // ---- Budget line: "$218.650 sobre presupuesto" (TikTok/12) ----
   const budgetLine = useMemo(() => {
@@ -482,8 +484,8 @@ function HomePage({ width }: { width: number }) {
               label="Entrada por voz"
               size={28}
               diameter={72}
-              color={colors.surface}
-              background={colors.accent}
+              color={colors.text}
+              background={accent}
               style={styles.shadow}
               onPress={() => router.push('/voice')}
             />
@@ -519,11 +521,11 @@ function HomePage({ width }: { width: number }) {
 
 function KindToggle({ kind, amount, selected, onPress }: { kind: Kind; amount: number; selected: boolean; onPress: () => void }) {
   const isIncome = kind === 'income';
-  const tint = isIncome ? colors.income : colors.accent;
+  const tint = isIncome ? colors.income : colors.expense;
   return (
     <Pressable
       onPress={onPress}
-      style={[styles.kind, selected && { backgroundColor: isIncome ? colors.incomeSoft : colors.accentSoft }]}
+      style={[styles.kind, selected && { backgroundColor: isIncome ? colors.incomeSoft : colors.expenseSoft }]}
       accessibilityRole="button"
       accessibilityState={{ selected }}
       accessibilityLabel={isIncome ? 'Ver ingresos' : 'Ver gastos'}
@@ -647,13 +649,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 10,
   },
-  softShadow: {
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-  },
+  // No shadow on round buttons: the contrast is surface vs background.
+  softShadow: {},
   clearBadge: {
     position: 'absolute',
     right: -2,

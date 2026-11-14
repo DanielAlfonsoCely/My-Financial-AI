@@ -9,7 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Animated, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Animated, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AiError, type CaptureResult, createFromAudio, createFromText, isAiConfigured } from '../src/ai/pipeline';
@@ -24,6 +24,8 @@ import { withSystemDialog } from '../src/lib/security';
 import { checkBudgetAlerts } from '../src/lib/budgetAlert';
 import { showToast } from '../src/lib/toast';
 import { colors, fonts, radius } from '../src/theme';
+import { confirm, notice } from '../src/lib/confirm';
+import { useAccent } from '../src/components/AccentProvider';
 
 /** Mono, 16 kHz, 32 kbps AAC: small uploads and enough quality for speech. */
 const VOICE_RECORDING = { ...RecordingPresets.HIGH_QUALITY, sampleRate: 16_000, numberOfChannels: 1, bitRate: 32_000 };
@@ -38,6 +40,7 @@ type Phase = 'starting' | 'recording' | 'typing' | 'processing' | 'summary';
  * Movements are saved right away. One movement opens its sheet; several show a summary.
  */
 export default function VoiceScreen() {
+  const { accent, accentDeep } = useAccent();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardInset();
@@ -76,7 +79,7 @@ export default function VoiceScreen() {
       const permission = await withSystemDialog(() => requestRecordingPermissionsAsync());
       if (!alive()) return;
       if (!permission.granted) {
-        Alert.alert('Sin micrófono', 'Activa el permiso de micrófono en los ajustes del celular, o escribe el movimiento.');
+        void notice('Sin micrófono', 'Activa el permiso de micrófono en los ajustes del celular, o escribe el movimiento.');
         setPhase('typing');
         return;
       }
@@ -174,7 +177,7 @@ export default function VoiceScreen() {
   const fail = (error: unknown, back: Phase) => {
     if (!mounted.current) return;
     const message = error instanceof AiError ? error.message : 'Algo salió mal. Intenta de nuevo.';
-    Alert.alert('No pude crear el movimiento', message);
+    void notice('No pude crear el movimiento', message);
     setPhase(back);
   };
 
@@ -221,17 +224,11 @@ export default function VoiceScreen() {
   };
 
   const removeRow = (id: string) => {
-    Alert.alert('Eliminar movimiento', '¿Lo quito?', [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Eliminar',
-        style: 'destructive',
-        onPress: async () => {
-          await deleteTransaction(db, id);
-          setRows((current) => current.filter((r) => r.id !== id));
-        },
-      },
-    ]);
+    void confirm({ title: 'Eliminar movimiento', message: '¿Lo quito?', confirmLabel: 'Eliminar', destructive: true }).then(async (ok) => {
+      if (!ok) return;
+      await deleteTransaction(db, id);
+      setRows((current) => current.filter((r) => r.id !== id));
+    });
   };
 
   if (phase === 'summary' && result) {
@@ -262,9 +259,9 @@ export default function VoiceScreen() {
             </View>
           ))}
         </ScrollView>
-        <Pressable onPress={() => router.back()} style={styles.doneButton}>
-          <Feather name="check" size={20} color={colors.surface} />
-          <AppText weight="bold" size={17} color={colors.surface}>
+        <Pressable onPress={() => router.back()} style={[styles.doneButton, { backgroundColor: accent }]}>
+          <Feather name="check" size={20} color={colors.text} />
+          <AppText weight="bold" size={17} color={colors.text}>
             Listo
           </AppText>
         </Pressable>
@@ -276,7 +273,7 @@ export default function VoiceScreen() {
 
   return (
     <View style={styles.flex} onLayout={keyboard.onLayout}>
-      <LinearGradient colors={['#F0605A', '#D9666D', '#B98199']} start={{ x: 1, y: 0 }} end={{ x: 0, y: 1 }} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={[accentDeep, accent]} start={{ x: 1, y: 0 }} end={{ x: 0, y: 1 }} style={StyleSheet.absoluteFill} />
 
       <View style={[styles.center, { paddingTop: insets.top + 24 }]}>
         {phase === 'recording' && (
@@ -349,7 +346,7 @@ export default function VoiceScreen() {
           style={[styles.send, (phase === 'typing' && !text.trim()) && styles.sendDisabled]}
           accessibilityLabel="Listo"
         >
-          <Feather name="check" size={30} color={colors.surface} />
+          <Feather name="check" size={30} color={colors.text} />
         </Pressable>
       </View>
     </View>
@@ -411,14 +408,9 @@ const styles = StyleSheet.create({
     width: 76,
     height: 76,
     borderRadius: 38,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
-    elevation: 8,
-    shadowColor: '#000',
-    shadowOpacity: 0.2,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
   },
   sendDisabled: {
     opacity: 0.5,
@@ -447,7 +439,6 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     height: 56,
     borderRadius: radius.md,
-    backgroundColor: '#2C2C2E',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

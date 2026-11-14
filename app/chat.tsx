@@ -11,6 +11,7 @@ import { ScreenHeader } from '../src/components/ScreenHeader';
 import { getCurrentListId } from '../src/db/repo';
 import { useKeyboardInset } from '../src/hooks/useKeyboardInset';
 import { colors, fonts, radius } from '../src/theme';
+import { useAccent } from '../src/components/AccentProvider';
 
 const SUGGESTIONS = [
   '¿Cuánto gasté este mes?',
@@ -21,6 +22,7 @@ const SUGGESTIONS = [
 
 /** Financial chat (the 💬 button): Gemini answers from a summary of the current list. */
 export default function ChatScreen() {
+  const { accent } = useAccent();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardInset();
@@ -68,8 +70,8 @@ export default function ChatScreen() {
             <AppText size={14} color={colors.textMuted}>
               Para usar el chat, agrega tu clave de Gemini.
             </AppText>
-            <Pressable onPress={() => router.push('/ai')} style={styles.noticeButton}>
-              <AppText weight="bold" size={14} color={colors.surface}>
+            <Pressable onPress={() => router.push('/ai')} style={[styles.noticeButton, { backgroundColor: accent }]}>
+              <AppText weight="bold" size={14} color={colors.text}>
                 Agregar clave
               </AppText>
             </Pressable>
@@ -87,8 +89,8 @@ export default function ChatScreen() {
           </View>
         )}
         {messages.map((m, i) => (
-          <View key={i} style={[styles.bubble, m.role === 'user' ? styles.user : styles.assistant]}>
-            <AppText size={15} color={m.role === 'user' ? colors.surface : colors.text}>
+          <View key={i} style={[styles.bubble, m.role === 'user' ? [styles.user, { backgroundColor: accent }] : styles.assistant]}>
+            <AppText size={15} color={colors.text}>
               {m.text}
             </AppText>
           </View>
@@ -110,8 +112,8 @@ export default function ChatScreen() {
           multiline
           style={styles.input}
         />
-        <Pressable onPress={() => send(text)} disabled={!text.trim() || thinking} style={[styles.send, (!text.trim() || thinking) && styles.disabled]}>
-          <Feather name="arrow-up" size={20} color={colors.surface} />
+        <Pressable onPress={() => send(text)} disabled={!text.trim() || thinking} style={[styles.send, { backgroundColor: accent }, (!text.trim() || thinking) && styles.disabled]}>
+          <Feather name="arrow-up" size={20} color={colors.text} />
         </Pressable>
       </View>
       <View style={{ height: keyboard.inset }} />
@@ -140,7 +142,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: radius.md,
-    backgroundColor: '#2C2C2E',
   },
   suggestions: {
     gap: 8,
@@ -161,7 +162,6 @@ const styles = StyleSheet.create({
   },
   user: {
     alignSelf: 'flex-end',
-    backgroundColor: '#2C2C2E',
   },
   assistant: {
     alignSelf: 'flex-start',
@@ -190,7 +190,6 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },

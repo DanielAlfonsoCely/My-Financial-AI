@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { type LayoutChangeEvent, PanResponder, StyleSheet, View } from 'react-native';
 
 import { colors } from '../theme';
+import { useAccent } from './AccentProvider';
 
 interface Props {
   value: number;
@@ -15,6 +16,7 @@ interface Props {
 
 /** Red slider of "Umbral de alerta" (TikTok/10). No extra library: a track and a PanResponder. */
 export function ThresholdSlider({ value, onChange, onCommit, min = 50, max = 100, step = 5 }: Props) {
+  const { accent } = useAccent();
   const [width, setWidth] = useState(0);
   const widthRef = useRef(0);
   const latest = useRef(value);
@@ -46,7 +48,7 @@ export function ThresholdSlider({ value, onChange, onCommit, min = 50, max = 100
   return (
     <View style={styles.hit} onLayout={onLayout} {...responder.panHandlers}>
       <View style={styles.track} pointerEvents="none">
-        <View style={[styles.fill, { width: fill }]} />
+        <View style={[styles.fill, { width: fill, backgroundColor: accent }]} />
       </View>
     </View>
   );
@@ -66,6 +68,5 @@ const styles = StyleSheet.create({
   fill: {
     height: 6,
     borderRadius: 3,
-    backgroundColor: colors.accent,
   },
 });

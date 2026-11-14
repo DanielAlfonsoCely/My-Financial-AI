@@ -1,6 +1,6 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '../src/components/AppText';
@@ -11,9 +11,12 @@ import type { Tag } from '../src/db/types';
 import { listLabel, useCurrentList, useQuery } from '../src/hooks/useData';
 import { normalizeTag } from '../src/lib/tags';
 import { colors, fonts, radius } from '../src/theme';
+import { confirm } from '../src/lib/confirm';
+import { useAccent } from '../src/components/AccentProvider';
 
 /** "Etiquetas" (Video Yt/28): input on top, gray box with every tag of the list. Tap a tag to delete it. */
 export default function TagsScreen() {
+  const { accentSoft, accentDeep } = useAccent();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const { listId, list } = useCurrentList();
@@ -28,10 +31,10 @@ export default function TagsScreen() {
   };
 
   const remove = (name: string) => {
-    Alert.alert(`Eliminar #${name}`, 'Se quitará de todos los movimientos que la tengan.', [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Eliminar', style: 'destructive', onPress: () => deleteTag(db, listId, name) },
-    ]);
+    void confirm({ title: `Eliminar #${name}`, message: 'Se quitará de todos los movimientos que la tengan.', confirmLabel: 'Eliminar', destructive: true }).then(async (ok) => {
+      if (!ok) return;
+      await deleteTag(db, listId, name);
+    });
   };
 
   return (
@@ -58,8 +61,8 @@ export default function TagsScreen() {
             </AppText>
           ) : (
             tags.map((t) => (
-              <Pressable key={t.id} onPress={() => remove(t.name)} style={styles.chip}>
-                <AppText weight="semibold" size={15}>
+              <Pressable key={t.id} onPress={() => remove(t.name)} style={[styles.chip, { backgroundColor: accentSoft }]}>
+                <AppText weight="semibold" size={15} color={accentDeep}>
                   #{t.name}
                 </AppText>
               </Pressable>
@@ -104,6 +107,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: radius.sm,
-    backgroundColor: '#DCDCE0',
   },
 });

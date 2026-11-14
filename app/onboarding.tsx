@@ -27,6 +27,7 @@ import { onCategoryCreated } from '../src/lib/events';
 import { withSystemDialog } from '../src/lib/security';
 import { showToast } from '../src/lib/toast';
 import { categoryPalette, colors, radius } from '../src/theme';
+import { useAccent } from '../src/components/AccentProvider';
 
 type Step = 'categories' | 'voice' | 'style';
 type Params = { listId?: string; mode?: string; replay?: string };
@@ -43,6 +44,7 @@ const PREVIEW_COLORS = [10, 1, 4, 3].map((i) => categoryPalette[i]);
  * leaving it halfway changes nothing.
  */
 export default function OnboardingScreen() {
+  const { accent, accentSoft } = useAccent();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<Params>();
@@ -156,8 +158,8 @@ export default function OnboardingScreen() {
             <View style={[styles.ring, styles.ringOuter]}>
               <View style={[styles.ring, styles.ringMiddle]}>
                 <View style={[styles.ring, styles.ringInner]}>
-                  <View style={styles.micDot}>
-                    <Feather name="mic" size={26} color={colors.surface} />
+                  <View style={[styles.micDot, { backgroundColor: accent }]}>
+                    <Feather name="mic" size={26} color={colors.text} />
                   </View>
                 </View>
               </View>
@@ -183,7 +185,7 @@ export default function OnboardingScreen() {
             </AppText>
           </View>
           <View style={styles.center}>
-            <LinearGradient colors={['#D8F55E', '#7EE08A']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.previewFrame}>
+            <LinearGradient colors={[accentSoft, accent]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.previewFrame}>
               <View style={styles.previewPhone}>
                 <View style={styles.previewTotal}>
                   <View style={[styles.previewDot, { backgroundColor: advanced ? colors.income : colors.textFaint }]}>
@@ -200,7 +202,7 @@ export default function OnboardingScreen() {
                 </View>
                 {advanced && (
                   <View style={styles.previewKinds}>
-                    <AppText weight="bold" size={12} color={colors.accent}>
+                    <AppText weight="bold" size={12} color={colors.expense}>
                       − 760.000
                     </AppText>
                     <AppText weight="bold" size={12} color={colors.income}>
@@ -276,23 +278,22 @@ const styles = StyleSheet.create({
   ringOuter: {
     width: 260,
     height: 260,
-    backgroundColor: '#F2F2F4',
+    backgroundColor: colors.chip,
   },
   ringMiddle: {
     width: 190,
     height: 190,
-    backgroundColor: '#EAEAEE',
+    backgroundColor: colors.border,
   },
   ringInner: {
     width: 120,
     height: 120,
-    backgroundColor: '#E1E1E6',
+    backgroundColor: colors.handle,
   },
   micDot: {
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },

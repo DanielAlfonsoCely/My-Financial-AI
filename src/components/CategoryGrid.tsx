@@ -23,7 +23,7 @@ const COLUMNS = 3;
 const GAP = 12;
 const SIDE = 20;
 /** Unselected tiles are a very light gray, like MonAi's first screen (Video Yt/01). */
-const IDLE = '#F0F0F2';
+const IDLE = colors.chip;
 
 /** "Elige tus categorías" grid: big rounded tiles, emoji in the middle, name below, dashed "+" at the end. */
 export function CategoryGrid({ items, onPress, onAdd }: Props) {

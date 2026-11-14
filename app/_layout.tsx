@@ -1,10 +1,5 @@
-import {
-  Nunito_400Regular,
-  Nunito_600SemiBold,
-  Nunito_700Bold,
-  Nunito_800ExtraBold,
-  useFonts,
-} from '@expo-google-fonts/nunito';
+import { BricolageGrotesque_700Bold } from '@expo-google-fonts/bricolage-grotesque';
+import { Figtree_400Regular, Figtree_600SemiBold, Figtree_700Bold, useFonts } from '@expo-google-fonts/figtree';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { SQLiteProvider } from 'expo-sqlite';
@@ -13,6 +8,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { migrateDatabase } from '../src/db/migrations';
+import { AccentProvider } from '../src/components/AccentProvider';
+import { ConfirmHost } from '../src/components/ConfirmHost';
 import { ToastHost } from '../src/components/ToastHost';
 import { useCheckpointOnBackground } from '../src/hooks/useCheckpointOnBackground';
 import { LockProvider } from '../src/security/LockProvider';
@@ -30,10 +27,10 @@ function DatabaseCare() {
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
-    Nunito_400Regular,
-    Nunito_600SemiBold,
-    Nunito_700Bold,
-    Nunito_800ExtraBold,
+    Figtree_400Regular,
+    Figtree_600SemiBold,
+    Figtree_700Bold,
+    BricolageGrotesque_700Bold,
   });
   const fontsReady = fontsLoaded || !!fontError;
   const [lockReady, setLockReady] = useState(false);
@@ -50,6 +47,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <LockProvider onReady={onLockReady}>
         <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrateDatabase}>
+          <AccentProvider>
           <DatabaseCare />
           <StatusBar style="dark" />
           <Stack
@@ -82,8 +80,11 @@ export default function RootLayout() {
             <Stack.Screen name="ai-rules" />
             <Stack.Screen name="ai" />
             <Stack.Screen name="dev" />
+            <Stack.Screen name="appearance" />
           </Stack>
+          <ConfirmHost />
           <ToastHost />
+          </AccentProvider>
         </SQLiteProvider>
       </LockProvider>
     </SafeAreaProvider>

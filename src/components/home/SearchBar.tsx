@@ -85,7 +85,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: radius.pill,
-    backgroundColor: '#E4E4E8',
+    backgroundColor: colors.chip,
   },
   input: {
     minWidth: 160,

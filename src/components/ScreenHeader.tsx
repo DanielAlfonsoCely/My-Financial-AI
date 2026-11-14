@@ -36,13 +36,8 @@ export function ScreenHeader({ title, subtitle, actions, onClose }: Props) {
   );
 }
 
-export const headerButtonShadow = {
-  elevation: 2,
-  shadowColor: '#000',
-  shadowOpacity: 0.08,
-  shadowRadius: 6,
-  shadowOffset: { width: 0, height: 2 },
-};
+/** Round header buttons have no shadow: the contrast is surface vs background. Kept so callers don't change. */
+export const headerButtonShadow = {};
 
 const styles = StyleSheet.create({
   wrap: {

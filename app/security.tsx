@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '../src/components/AppText';
@@ -22,6 +22,8 @@ import {
 } from '../src/lib/security';
 import { useLock } from '../src/security/LockProvider';
 import { colors, radius } from '../src/theme';
+import { confirm } from '../src/lib/confirm';
+import { Toggle } from '../src/components/Toggle';
 
 type Step =
   | { kind: 'verify'; then: 'disable' | 'change' }
@@ -127,10 +129,10 @@ export default function SecurityScreen() {
     setError(null);
     setStep(null);
     if (!config.pinEnabled && bioAvailability === 'available') {
-      Alert.alert('PIN creado', '¿Quieres activar también el desbloqueo con huella?', [
-        { text: 'Ahora no', style: 'cancel' },
-        { text: 'Activar', onPress: () => toggleBiometrics(true) },
-      ]);
+      void confirm({ title: 'PIN creado', message: '¿Quieres activar también el desbloqueo con huella?', confirmLabel: 'Activar', cancelLabel: 'Ahora no' }).then(async (ok) => {
+        if (!ok) return;
+        await toggleBiometrics(true);
+      });
     }
     return true;
   };
@@ -167,11 +169,9 @@ export default function SecurityScreen() {
               title="Bloqueo con PIN"
               subtitle={config.pinEnabled ? 'Activado' : 'La app abre sin pedir nada'}
               right={
-                <Switch
+                <Toggle
                   value={config.pinEnabled}
                   onValueChange={togglePin}
-                  trackColor={{ true: colors.income, false: colors.border }}
-                  thumbColor={colors.surface}
                 />
               }
             />
@@ -181,12 +181,10 @@ export default function SecurityScreen() {
               subtitle={config.pinEnabled ? BIOMETRIC_HINT[bioAvailability] : 'Primero activa el PIN'}
               disabled={!config.pinEnabled || bioAvailability !== 'available'}
               right={
-                <Switch
+                <Toggle
                   value={config.biometricsEnabled}
                   onValueChange={toggleBiometrics}
                   disabled={!config.pinEnabled || bioAvailability !== 'available'}
-                  trackColor={{ true: colors.income, false: colors.border }}
-                  thumbColor={colors.surface}
                 />
               }
             />
@@ -196,11 +194,9 @@ export default function SecurityScreen() {
                 title="Ocultar en recientes"
                 subtitle="Tapa la app en las apps recientes y bloquea las capturas de pantalla"
                 right={
-                  <Switch
+                  <Toggle
                     value={config.hideContent}
                     onValueChange={toggleHideContent}
-                    trackColor={{ true: colors.income, false: colors.border }}
-                    thumbColor={colors.surface}
                   />
                 }
               />

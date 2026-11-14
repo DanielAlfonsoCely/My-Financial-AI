@@ -319,7 +319,7 @@ export default function InvestmentsScreen() {
                 style={({ pressed }) => [styles.row, pressed && styles.pressed]}
                 onPress={() => router.push({ pathname: '/trade', params: { accountId, id: t.id } })}
               >
-                <View style={[styles.side, { backgroundColor: t.side === 'buy' ? colors.incomeSoft : colors.accentSoft }]}>
+                <View style={[styles.side, { backgroundColor: t.side === 'buy' ? colors.incomeSoft : colors.expenseSoft }]}>
                   <Feather name={t.side === 'buy' ? 'arrow-down-left' : 'arrow-up-right'} size={16} color={colors.text} />
                 </View>
                 <View style={styles.flex}>

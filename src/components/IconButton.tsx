@@ -13,6 +13,7 @@ interface Props {
   background?: string;
   diameter?: number;
   style?: StyleProp<ViewStyle>;
+  disabled?: boolean;
 }
 
 export function IconButton({
@@ -24,6 +25,7 @@ export function IconButton({
   background = 'transparent',
   diameter = 40,
   style,
+  disabled,
 }: Props) {
   return (
     <Pressable
@@ -31,6 +33,8 @@ export function IconButton({
       accessibilityRole="button"
       accessibilityLabel={label}
       hitSlop={8}
+      disabled={disabled}
+      accessibilityState={{ disabled: !!disabled }}
       style={({ pressed }) => [
         styles.base,
         { width: diameter, height: diameter, borderRadius: diameter / 2, backgroundColor: background },

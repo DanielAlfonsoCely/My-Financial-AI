@@ -2,7 +2,7 @@ import { Feather } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '../src/components/AppText';
@@ -12,9 +12,13 @@ import { PERSONAL_LIST_ID } from '../src/db/seed';
 import type { List } from '../src/db/types';
 import { useKeyboardInset } from '../src/hooks/useKeyboardInset';
 import { colors, fonts, radius } from '../src/theme';
+import { showToast } from '../src/lib/toast';
+import { confirm } from '../src/lib/confirm';
+import { useAccent } from '../src/components/AccentProvider';
 
 /** Create or rename a list. A new list continues to "Elige tus categorías" for that list. */
 export default function ListEditScreen() {
+  const { accent } = useAccent();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardInset();
@@ -43,23 +47,17 @@ export default function ListEditScreen() {
         router.replace({ pathname: '/onboarding', params: { listId: newId, mode: 'list' } });
       }
     } catch (error) {
-      Alert.alert('No se pudo guardar', error instanceof Error ? error.message : String(error));
+      showToast({ kind: 'error', title: 'No se pudo guardar', subtitle: error instanceof Error ? error.message : String(error) });
     }
   };
 
   const remove = () => {
     if (!editingId) return;
-    Alert.alert(`Eliminar "${name}"`, 'Se eliminan también sus movimientos, categorías, etiquetas y presupuestos.', [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Eliminar',
-        style: 'destructive',
-        onPress: async () => {
-          await deleteList(db, editingId);
-          router.back();
-        },
-      },
-    ]);
+    void confirm({ title: `Eliminar "${name}"`, message: 'Se eliminan también sus movimientos, categorías, etiquetas y presupuestos.', confirmLabel: 'Eliminar', destructive: true }).then(async (ok) => {
+      if (!ok) return;
+      await deleteList(db, editingId);
+      router.back();
+    });
   };
 
   return (
@@ -94,9 +92,9 @@ export default function ListEditScreen() {
         )}
       </View>
       <View style={[styles.bottom, { paddingBottom: keyboard.inset > 0 ? 12 : insets.bottom + 12 }]}>
-        <Pressable onPress={save} disabled={!name.trim()} style={[styles.saveButton, !name.trim() && styles.disabled]}>
-          <Feather name={editingId ? 'check' : 'arrow-right'} size={20} color={colors.surface} />
-          <AppText weight="bold" size={17} color={colors.surface}>
+        <Pressable onPress={save} disabled={!name.trim()} style={[styles.saveButton, { backgroundColor: accent }, !name.trim() && styles.disabled]}>
+          <Feather name={editingId ? 'check' : 'arrow-right'} size={20} color={colors.text} />
+          <AppText weight="bold" size={17} color={colors.text}>
             {editingId ? 'Guardar' : 'Siguiente'}
           </AppText>
         </Pressable>
@@ -143,7 +141,6 @@ const styles = StyleSheet.create({
   saveButton: {
     height: 56,
     borderRadius: radius.md,
-    backgroundColor: '#2C2C2E',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

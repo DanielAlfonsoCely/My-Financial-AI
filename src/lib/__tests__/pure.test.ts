@@ -1,5 +1,5 @@
 import { cell } from '../csv';
-import { dayLabel } from '../dates';
+import { dateTimeLabel, dayLabel, sourceLabel } from '../dates';
 import { notifyDataChanged, onDataChanged } from '../events';
 import { formatCompact, formatMoney } from '../money';
 import { currentMonthPeriod, monthPeriodLabel, monthStartFor, periodRange, rangeLabel, shiftMonth } from '../period';
@@ -100,6 +100,13 @@ describe('dates', () => {
     expect(dayLabel(day, new Date(2026, 10, 10, 23, 59))).toBe('Hoy');
     expect(dayLabel(day, new Date(2026, 10, 11, 0, 1))).toBe('Ayer');
     expect(dayLabel(day, new Date(2026, 10, 12, 0, 1))).toBe('mar 10 nov');
+  });
+
+  it('labels the registration time and the source', () => {
+    expect(dateTimeLabel(new Date(2026, 10, 12, 15, 5))).toBe('12 nov 2026, 3:05 p. m.');
+    expect(dateTimeLabel(new Date(2026, 0, 1, 0, 30))).toBe('1 ene 2026, 12:30 a. m.');
+    expect(sourceLabel('voice')).toBe('Por voz');
+    expect(sourceLabel('recurring')).toBe('Recurrente');
   });
 });
 

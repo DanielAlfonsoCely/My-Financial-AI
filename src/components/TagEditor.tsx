@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native
 import { normalizeTag } from '../lib/tags';
 import { colors, fonts, radius } from '../theme';
 import { AppText } from './AppText';
+import { useAccent } from './AccentProvider';
 
 interface Props {
   tags: string[];
@@ -19,6 +20,7 @@ interface Props {
  * Space, comma or "enter" turn the text into a chip. Tapping a chip removes it.
  */
 export function TagEditor({ tags, onChange, known, onDone }: Props) {
+  const { accentSoft, accentDeep } = useAccent();
   const [text, setText] = useState('');
 
   const commit = (raw: string) => {
@@ -54,8 +56,8 @@ export function TagEditor({ tags, onChange, known, onDone }: Props) {
         <View style={styles.field}>
           <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.fieldContent}>
             {tags.map((t) => (
-              <Pressable key={t} onPress={() => onChange(tags.filter((x) => x !== t))} style={styles.chip} accessibilityLabel={`Quitar ${t}`}>
-                <AppText weight="semibold" size={14}>
+              <Pressable key={t} onPress={() => onChange(tags.filter((x) => x !== t))} style={[styles.chip, { backgroundColor: accentSoft }]} accessibilityLabel={`Quitar ${t}`}>
+                <AppText weight="semibold" size={14} color={accentDeep}>
                   #{t}
                 </AppText>
               </Pressable>
@@ -125,7 +127,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 7,
     borderRadius: radius.sm,
-    backgroundColor: '#DCDCE0',
   },
   input: {
     minWidth: 120,

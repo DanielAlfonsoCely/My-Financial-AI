@@ -2,7 +2,7 @@ import { Feather } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '../src/components/AppText';
@@ -25,6 +25,8 @@ import { ACCOUNT_TYPE_LABEL } from '../src/lib/accounts';
 import { DEFAULT_CURRENCY, formatMoney } from '../src/lib/money';
 import { showToast } from '../src/lib/toast';
 import { categoryPalette, colors, fonts, radius } from '../src/theme';
+import { confirm } from '../src/lib/confirm';
+import { useAccent } from '../src/components/AccentProvider';
 
 type Params = { id?: string; groupId?: string; type?: string };
 
@@ -52,6 +54,7 @@ function isAccountType(value: string | undefined): value is AccountType {
  * ?groupId= and ?type= preselect where a new account goes ("Agregar a Inversiones", "Agregar tarjeta").
  */
 export default function AccountScreen() {
+  const { accent } = useAccent();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardInset();
@@ -133,27 +136,17 @@ export default function AccountScreen() {
       router.back();
     } catch (error) {
       setSaving(false);
-      Alert.alert('No se pudo guardar', error instanceof Error ? error.message : String(error));
+      showToast({ kind: 'error', title: 'No se pudo guardar', subtitle: error instanceof Error ? error.message : String(error) });
     }
   };
 
   const remove = () => {
     if (!editingId) return;
-    Alert.alert(
-      `Archivar "${name}"`,
-      'Sale del panel y de los totales. Sus movimientos se quedan como están y siguen mostrando su nombre.',
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Archivar',
-          style: 'destructive',
-          onPress: async () => {
-            await deleteAccount(db, editingId);
-            router.back();
-          },
-        },
-      ],
-    );
+    void confirm({ title: `Archivar "${name}"`, message: 'Sale del panel y de los totales. Sus movimientos se quedan como están y siguen mostrando su nombre.', confirmLabel: 'Archivar', destructive: true }).then(async (ok) => {
+      if (!ok) return;
+      await deleteAccount(db, editingId);
+      router.back();
+    });
   };
 
   const applyRealBalance = async () => {
@@ -165,7 +158,7 @@ export default function AccountScreen() {
       setRealNegative(false);
       showToast({ kind: 'success', emoji: shownEmoji, color, title: 'Saldo cuadrado', chip: formatMoney(value, currency) });
     } catch (error) {
-      Alert.alert('No se pudo cuadrar', error instanceof Error ? error.message : String(error));
+      showToast({ kind: 'error', title: 'No se pudo cuadrar', subtitle: error instanceof Error ? error.message : String(error) });
     }
   };
 
@@ -402,9 +395,9 @@ export default function AccountScreen() {
       </ScrollView>
 
       <View style={[styles.bottom, { paddingBottom: keyboard.inset > 0 ? 12 : insets.bottom + 12 }]}>
-        <Pressable onPress={save} disabled={!canSave} style={[styles.saveButton, !canSave && styles.disabled]}>
-          <Feather name="check" size={20} color={colors.surface} />
-          <AppText weight="bold" size={17} color={colors.surface}>
+        <Pressable onPress={save} disabled={!canSave} style={[styles.saveButton, { backgroundColor: accent }, !canSave && styles.disabled]}>
+          <Feather name="check" size={20} color={colors.text} />
+          <AppText weight="bold" size={17} color={colors.text}>
             Guardar
           </AppText>
         </Pressable>
@@ -537,7 +530,6 @@ const styles = StyleSheet.create({
   saveButton: {
     height: 56,
     borderRadius: radius.md,
-    backgroundColor: '#2C2C2E',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

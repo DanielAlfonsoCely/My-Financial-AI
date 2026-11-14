@@ -16,7 +16,7 @@ interface Props {
   children: ReactNode;
 }
 
-/** Bottom sheet with big rounded corners and a ✕ in a white circle. */
+/** Bottom sheet with big rounded corners and a ✕ in a white circle (no shadow: the contrast is surface vs background). */
 export function Sheet({ visible, onClose, title, subtitle, closeOnLeft, children }: Props) {
   const insets = useSafeAreaInsets();
   const slide = useRef(new Animated.Value(1)).current;
@@ -48,7 +48,7 @@ export function Sheet({ visible, onClose, title, subtitle, closeOnLeft, children
           <View style={styles.header}>
             <View style={styles.titles}>
               {title && (
-                <AppText weight="extrabold" size={24}>
+                <AppText weight="extrabold" size={24} style={styles.title}>
                   {title}
                 </AppText>
               )}
@@ -70,7 +70,7 @@ export function Sheet({ visible, onClose, title, subtitle, closeOnLeft, children
 const styles = StyleSheet.create({
   backdrop: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0,0,0,0.25)',
+    backgroundColor: colors.backdrop,
   },
   sheet: {
     position: 'absolute',
@@ -85,9 +85,9 @@ const styles = StyleSheet.create({
   handle: {
     alignSelf: 'center',
     width: 40,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: colors.border,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: colors.handle,
     marginBottom: 8,
   },
   header: {
@@ -106,11 +106,12 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingTop: 4,
   },
+  title: {
+    letterSpacing: -0.5,
+  },
   closeButton: {
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
+    width: 44,
+    height: 44,
+    borderRadius: 22,
   },
 });

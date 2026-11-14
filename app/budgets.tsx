@@ -2,7 +2,7 @@ import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '../src/components/AppText';
@@ -21,6 +21,7 @@ import { useCurrentList, useQuery } from '../src/hooks/useData';
 import { useHomeSettings } from '../src/hooks/useHomeData';
 import { formatMoney } from '../src/lib/money';
 import { colors, radius } from '../src/theme';
+import { Toggle } from '../src/components/Toggle';
 
 const RECOMMENDED = 5;
 const RECENT_MS = 90 * 86_400_000;
@@ -102,11 +103,9 @@ export default function BudgetsScreen() {
             <AppText weight="bold" size={16} style={styles.texts}>
               Alertas de presupuesto
             </AppText>
-            <Switch
+            <Toggle
               value={settings.budgetAlerts}
               onValueChange={(v) => setSetting(db, SETTING_BUDGET_ALERTS, String(v))}
-              trackColor={{ true: colors.accent, false: colors.border }}
-              thumbColor={colors.surface}
             />
           </View>
           {settings.budgetAlerts && (

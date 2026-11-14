@@ -1,5 +1,5 @@
 import { useSQLiteContext } from 'expo-sqlite';
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '../src/components/AppText';
@@ -8,6 +8,8 @@ import { ScreenHeader } from '../src/components/ScreenHeader';
 import { type AiRuleWithCategory, deleteAiRule, listAiRules } from '../src/db/repo';
 import { useCurrentList, useQuery } from '../src/hooks/useData';
 import { colors } from '../src/theme';
+import { confirm } from '../src/lib/confirm';
+import { IconButton } from '../src/components/IconButton';
 
 /** "Mejoras de IA" (Video Yt/18): what the app learned from your category corrections. */
 export default function AiRulesScreen() {
@@ -17,10 +19,10 @@ export default function AiRulesScreen() {
   const { data: rules, error, reload } = useQuery(() => listAiRules(db, listId), [] as AiRuleWithCategory[], [db, listId]);
 
   const remove = (rule: AiRuleWithCategory) => {
-    Alert.alert('Olvidar esta corrección', `"${rule.phrase}" ya no irá siempre a ${rule.category_name ?? 'esa categoría'}.`, [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Olvidar', style: 'destructive', onPress: () => deleteAiRule(db, rule.id) },
-    ]);
+    void confirm({ title: 'Olvidar esta corrección', message: `"${rule.phrase}" ya no irá siempre a ${rule.category_name ?? 'esa categoría'}.`, confirmLabel: 'Olvidar', destructive: true }).then(async (ok) => {
+      if (!ok) return;
+      await deleteAiRule(db, rule.id);
+    });
   };
 
   return (
@@ -37,7 +39,7 @@ export default function AiRulesScreen() {
           </AppText>
         )}
         {rules.map((r) => (
-          <Pressable key={r.id} onPress={() => remove(r)} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+          <View key={r.id} style={styles.row}>
             <View style={styles.bubble}>
               <AppText size={24}>{r.category_emoji ?? '❔'}</AppText>
             </View>
@@ -49,7 +51,8 @@ export default function AiRulesScreen() {
                 {r.phrase}
               </AppText>
             </View>
-          </Pressable>
+            <IconButton icon="x" label={`Olvidar "${r.phrase}"`} size={18} color={colors.textMuted} background={colors.chip} onPress={() => remove(r)} />
+          </View>
         ))}
       </ScrollView>
     </View>
@@ -70,9 +73,6 @@ const styles = StyleSheet.create({
     gap: 14,
     paddingHorizontal: 20,
     paddingVertical: 10,
-  },
-  pressed: {
-    backgroundColor: colors.chip,
   },
   bubble: {
     width: 56,

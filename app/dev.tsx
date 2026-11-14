@@ -1,7 +1,7 @@
 import { Redirect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '../src/components/AppText';
@@ -12,6 +12,7 @@ import { useQuery } from '../src/hooks/useData';
 import { showToast } from '../src/lib/toast';
 import { refreshPrices } from '../src/prices/service';
 import { colors } from '../src/theme';
+import { confirm } from '../src/lib/confirm';
 
 const MONTHS_SHORT = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
@@ -37,7 +38,7 @@ export default function DevScreen() {
     try {
       await task();
     } catch (error) {
-      Alert.alert('Algo falló', error instanceof Error ? error.message : String(error));
+      showToast({ kind: 'error', title: 'Algo falló', subtitle: error instanceof Error ? error.message : String(error) });
     } finally {
       setBusy(false);
     }
@@ -60,18 +61,13 @@ export default function DevScreen() {
     });
 
   const clear = () =>
-    Alert.alert('Borrar datos de prueba', 'Se quita solo lo que creó el botón de poblar. Lo que hayas creado tú se queda.', [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Borrar',
-        style: 'destructive',
-        onPress: () =>
-          run(async () => {
-            const removed = await clearDevData(db);
-            showToast({ kind: 'success', emoji: '🧹', title: `${removed} filas de prueba borradas` });
-          }),
-      },
-    ]);
+    void confirm({ title: 'Borrar datos de prueba', message: 'Se quita solo lo que creó el botón de poblar. Lo que hayas creado tú se queda.', confirmLabel: 'Borrar', destructive: true }).then(async (ok) => {
+      if (!ok) return;
+      await run(async () => {
+        const removed = await clearDevData(db);
+        showToast({ kind: 'success', emoji: '🧹', title: `${removed} filas de prueba borradas` });
+      });
+    });
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 8 }]}>

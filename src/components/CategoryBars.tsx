@@ -147,7 +147,7 @@ const styles = StyleSheet.create({
   },
   outlineOver: {
     // v2 (TikTok/12): over budget the dashed line is dark and sits on the edges of the fill.
-    borderColor: 'rgba(28,28,30,0.45)',
+    borderColor: 'rgba(29,27,38,0.45)',
   },
   label: {
     alignItems: 'center',

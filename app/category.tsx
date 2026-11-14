@@ -2,7 +2,7 @@ import { Feather } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, type ScrollViewInstance, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { suggestEmojisLocally } from '../src/ai/emoji';
@@ -22,6 +22,8 @@ import { useKeyboardInset } from '../src/hooks/useKeyboardInset';
 import { notifyCategoryCreated } from '../src/lib/events';
 import { showToast } from '../src/lib/toast';
 import { categoryPalette, colors, fonts, radius } from '../src/theme';
+import { confirm } from '../src/lib/confirm';
+import { useAccent } from '../src/components/AccentProvider';
 
 const TILE = 128;
 
@@ -33,6 +35,7 @@ type Params = { id?: string; kind?: string; listId?: string };
  * The tile turns pastel with the chosen color, like MonAi.
  */
 export default function CategoryScreen() {
+  const { accent } = useAccent();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardInset();
@@ -102,31 +105,25 @@ export default function CategoryScreen() {
       router.back();
     } catch (error) {
       setSaving(false);
-      Alert.alert('No se pudo guardar', error instanceof Error ? error.message : String(error));
+      showToast({ kind: 'error', title: 'No se pudo guardar', subtitle: error instanceof Error ? error.message : String(error) });
     }
   };
 
   const remove = () => {
     if (!editingId) return;
-    Alert.alert('Eliminar categoría', `¿Eliminar "${name}"?`, [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Eliminar',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await deleteCategory(db, editingId);
-            router.back();
-          } catch (error) {
-            if (error instanceof CategoryInUseError) {
-              showToast({ kind: 'error', title: 'No se puede eliminar la categoría', subtitle: error.message });
-            } else {
-              Alert.alert('No se pudo eliminar', error instanceof Error ? error.message : String(error));
-            }
-          }
-        },
-      },
-    ]);
+    void confirm({ title: 'Eliminar categoría', message: `¿Eliminar "${name}"?`, confirmLabel: 'Eliminar', destructive: true }).then(async (ok) => {
+      if (!ok) return;
+      try {
+        await deleteCategory(db, editingId);
+        router.back();
+      } catch (error) {
+        if (error instanceof CategoryInUseError) {
+          showToast({ kind: 'error', title: 'No se puede eliminar la categoría', subtitle: error.message });
+        } else {
+          showToast({ kind: 'error', title: 'No se pudo eliminar', subtitle: error instanceof Error ? error.message : String(error) });
+        }
+      }
+    });
   };
 
   return (
@@ -184,7 +181,7 @@ export default function CategoryScreen() {
         {!editingId && (
           <View style={styles.segment}>
             {(['expense', 'income'] as const).map((k) => (
-              <Pressable key={k} onPress={() => setKind(k)} style={[styles.segmentItem, kind === k && { backgroundColor: k === 'income' ? colors.income : colors.accent }]}>
+              <Pressable key={k} onPress={() => setKind(k)} style={[styles.segmentItem, kind === k && { backgroundColor: k === 'income' ? colors.income : colors.expense }]}>
                 <AppText weight="bold" size={13} color={kind === k ? colors.surface : colors.textMuted}>
                   {k === 'expense' ? 'Gasto' : 'Ingreso'}
                 </AppText>
@@ -220,9 +217,9 @@ export default function CategoryScreen() {
       </ScrollView>
 
       <View style={[styles.bottom, { paddingBottom: keyboard.inset > 0 ? 12 : insets.bottom + 12 }]}>
-        <Pressable onPress={save} disabled={!name.trim() || saving} style={[styles.saveButton, (!name.trim() || saving) && styles.disabled]}>
-          <Feather name="check" size={20} color={colors.surface} />
-          <AppText weight="bold" size={17} color={colors.surface}>
+        <Pressable onPress={save} disabled={!name.trim() || saving} style={[styles.saveButton, { backgroundColor: accent }, (!name.trim() || saving) && styles.disabled]}>
+          <Feather name="check" size={20} color={colors.text} />
+          <AppText weight="bold" size={17} color={colors.text}>
             Guardar
           </AppText>
         </Pressable>
@@ -242,13 +239,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
   },
-  softShadow: {
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-  },
+  // No shadow on round buttons: the contrast is surface vs background.
+  softShadow: {},
   body: {
     flexGrow: 1,
     justifyContent: 'center',
@@ -347,7 +339,6 @@ const styles = StyleSheet.create({
   saveButton: {
     height: 56,
     borderRadius: radius.md,
-    backgroundColor: '#2C2C2E',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
