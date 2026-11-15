@@ -27,7 +27,7 @@ import {
   type PricePoint,
   timeline,
 } from '../src/lib/portfolio';
-import { fetchIntraday, SETTING_PRICES_REFRESHED_AT } from '../src/prices/service';
+import { fetchIntraday, fxSourceSetting, SETTING_PRICES_REFRESHED_AT } from '../src/prices/service';
 import { radius } from '../src/theme';
 import { makeStyles, useTheme } from '../src/components/ThemeProvider';
 
@@ -43,6 +43,12 @@ const DAY = 86_400_000;
 const CHART_HEIGHT = 150;
 const MONTHS_SHORT = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
+/** "TRM $3.316,70" (official) or "dólar $3.302,49" (market rate, when the TRM could not be fetched). */
+const rateLabel = (fx: FxRate, source: string | null) =>
+  `${source === 'trm' ? 'TRM' : 'dólar'} ${formatMoney(Math.round(fx.rate_e4 / 100), 'USD')}`;
+const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+/** '2026-11-14' → '14 nov'. */
+const shortDay = (day: string) => `${Number(day.slice(8, 10))} ${MONTHS[Number(day.slice(5, 7)) - 1] ?? ''}`;
 const symbolOf = (currency: string) => (currency === 'USD' ? 'US$' : currency === DEFAULT_CURRENCY ? '$' : `${currency} `);
 const signed = (minor: number, currency: string) => `${minor < 0 ? '−' : '+'}${formatAmount(Math.abs(minor), currency)}`;
 
@@ -68,10 +74,12 @@ interface Data {
   trades: TradeWithInstrument[];
   history: Map<string, PricePoint[]>;
   fx: FxRate | null;
+  /** 'trm' or the price service the rate came from. */
+  fxSource: string | null;
   refreshedAt: number | null;
 }
 
-const EMPTY: Data = { account: null, portfolio: null, trades: [], history: new Map(), fx: null, refreshedAt: null };
+const EMPTY: Data = { account: null, portfolio: null, trades: [], history: new Map(), fx: null, fxSource: null, refreshedAt: null };
 
 /**
  * The portfolio of a broker account: what it is worth, today's and the total gain, the chart and
@@ -92,12 +100,14 @@ export default function InvestmentsScreen() {
   const { data, loaded } = useQuery(
     async (): Promise<Data> => {
       if (!accountId) return EMPTY;
-      const [account, portfolio, trades, rates, refreshed] = await Promise.all([
-        getAccount(db, accountId),
+      const account = await getAccount(db, accountId);
+      const pair = `${account?.currency ?? DEFAULT_CURRENCY}${DEFAULT_CURRENCY}`;
+      const [portfolio, trades, rates, refreshed, fxSource] = await Promise.all([
         getPortfolio(db, accountId),
         listTrades(db, accountId),
         latestFxRates(db),
         getSetting(db, SETTING_PRICES_REFRESHED_AT),
+        getSetting(db, fxSourceSetting(pair)),
       ]);
       const history = new Map<string, PricePoint[]>();
       for (const id of new Set(trades.map((t) => t.instrument_id))) {
@@ -108,14 +118,15 @@ export default function InvestmentsScreen() {
         portfolio,
         trades,
         history,
-        fx: account ? rates.get(`${account.currency}${DEFAULT_CURRENCY}`) ?? null : null,
+        fx: account ? rates.get(pair) ?? null : null,
+        fxSource,
         refreshedAt: refreshed ? Number(refreshed) : null,
       };
     },
     EMPTY,
     [db, accountId],
   );
-  const { account, portfolio, trades, history, fx } = data;
+  const { account, portfolio, trades, history, fx, fxSource } = data;
 
   // Day and week need prices within the day, which are fetched live and never stored.
   const heldKey = (portfolio?.holdings ?? []).filter((h) => h.quantity_e6 > 0).map((h) => h.instrument.id).join(',');
@@ -181,6 +192,7 @@ export default function InvestmentsScreen() {
         actions={
           <>
             <IconButton icon="settings" label="Datos de la cuenta" background={colors.surface} onPress={() => router.push({ pathname: '/account', params: { id: accountId } })} />
+            <IconButton icon="download" label="Importar el Excel de XTB" background={colors.surface} onPress={() => router.push({ pathname: '/xtb-import', params: { accountId } })} />
             <IconButton icon="plus" label="Nueva operación" background={colors.surface} onPress={newTrade} />
           </>
         }
@@ -199,9 +211,9 @@ export default function InvestmentsScreen() {
               {formatAmount(total, currency)}
             </AppText>
           </View>
-          {inPesos !== null && (
+          {inPesos !== null && fx && (
             <AppText size={14} color={colors.textMuted}>
-              ≈ {formatMoney(inPesos)} COP
+              ≈ {formatMoney(inPesos)} COP · {rateLabel(fx, fxSource)}
             </AppText>
           )}
           <View style={styles.changes}>
@@ -306,7 +318,7 @@ export default function InvestmentsScreen() {
 
             <AppText size={12} color={colors.textMuted} style={styles.pad}>
               {portfolio?.as_of ? `Precios de ${ago(portfolio.as_of, now)}` : 'Algunas posiciones todavía no tienen precio'}
-              {fx ? ` · TRM ${formatMoney(Math.round(fx.rate_e4 / 10_000))} (${fx.day})` : currency !== DEFAULT_CURRENCY ? ' · sin TRM todavía' : ''}
+              {fx ? ` · ${rateLabel(fx, fxSource)} del ${shortDay(fx.day)}${fxSource === 'trm' ? ' (Superfinanciera, datos.gov.co)' : ' (precio de mercado: no se pudo traer la TRM oficial)'}` : currency !== DEFAULT_CURRENCY ? ' · sin TRM todavía' : ''}
               {prices.last?.error ? `\n${prices.last.error}` : ''}
               {prices.last && prices.last.failed.length > 0 ? ` Sin precio nuevo: ${prices.last.failed.join(', ')}.` : ''}
             </AppText>

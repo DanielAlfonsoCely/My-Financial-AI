@@ -20,8 +20,8 @@ componentes nativos). No usa marca, logo ni assets de MonAi.
 
 - **Expo SDK 58** (React Native 0.88, React 19.3), TypeScript estricto, **expo-router**.
 - **SQLite local** con `expo-sqlite` y SQL directo (sin ORM). Migraciones con `PRAGMA user_version` en
-  `src/db/migrations.ts`: **nunca se edita una migración existente**, siempre se agrega una nueva. Va en la **v5**
-  (v3 onboarding, v4 cuentas y transferencias, v5 inversiones).
+  `src/db/migrations.ts`: **nunca se edita una migración existente**, siempre se agrega una nueva. Va en la **v6**
+  (v3 onboarding, v4 cuentas y transferencias, v5 inversiones, v6 color de los grupos).
 - **Pruebas:** `jest-expo` (`npm test`), ESLint (`npm run lint`) y CI en GitHub Actions. La capa de datos se prueba
   contra SQLite real en memoria con `src/test/sqlite.ts` (`openTestDatabase()`), sin simular consultas.
 - Fuentes Figtree (interfaz) + Bricolage Grotesque (cifras y títulos, `weight="extrabold"`). Íconos: Feather (`@expo/vector-icons`).
@@ -49,10 +49,11 @@ Ver `docs/estado.md` (se actualiza al cerrar cada tarea). Resumen al 14 nov 2026
 - **`arreglos-presupuestos-cuentas`** (subida, sin PR): categorías ocultas con movimientos, colores de la vista agrupada.
 - **`bloque-d-inversiones`** (sale de la anterior, subida, sin PR): bloque D sin el importador de XTB (falta el
   reporte real), migración v5, respaldo formato 4.
-- **`bloque-a-identidad`** (sale de la anterior, sin subir, sin PR): bloque A con tema oscuro, sin logo ni nombre
+- **`bloque-a-identidad`** (sale de la anterior, subida, sin PR): bloque A con tema oscuro, sin logo ni nombre
   (esperan a Daniel).
-- Siguiente: probar A–D en el A34, logo y nombre, importador de XTB (con el Excel de la **web** de xStation:
-  el celular no exporta posiciones abiertas) y la Fase 3 cuando Daniel mande ejemplos de notificaciones.
+- **`arreglos-prueba-a34`** (sale de la anterior, sin subir, sin PR): los 10 arreglos de la primera prueba
+  (sin saldo negativo, cuadrar por voz, dólares por voz, TRM oficial), migración v6 e importador de XTB.
+- Siguiente: probar los arreglos en el A34, logo y nombre, y la Fase 3 cuando Daniel mande ejemplos de notificaciones.
 - Pendiente de probar en el A34: deslizar entre paneles, huella, cursor del monto, espacio del teclado, voz con clave
   real, MIME `audio/m4a` en la Interactions API.
 
@@ -65,6 +66,7 @@ app/transaction.tsx    Hoja crear/editar movimiento (?id=, ?kind=expense|income|
 app/account.tsx        Crear o abrir una cuenta: saldo, cuadrar saldo, datos, últimos movimientos (?id=, ?groupId=, ?type=)
 app/account-group.tsx  Crear, renombrar, ordenar o eliminar un grupo de cuentas
 app/investments.tsx    Portafolio de una cuenta de bróker: valor, gráfico, posiciones, operaciones (?accountId=)
+app/xtb-import.tsx     Importar el Excel de xStation a una cuenta de bróker (?accountId=)
 app/trade.tsx          Registrar o editar una compra o venta (?accountId=, ?id=, ?instrumentId=)
 app/prices.tsx         De dónde salen los precios y claves opcionales de respaldo
 app/dev.tsx            Datos de prueba (solo `__DEV__`)
@@ -80,13 +82,14 @@ app/ai.tsx             Clave y modelo de Gemini
 app/security.tsx       PIN, huella y tiempo de bloqueo
 app/appearance.tsx     Tema (sistema / claro / oscuro) y color de la app (lila / azul)
 src/db/                investments (instrumentos, operaciones, caché de precios y TRM, portafolio, cuentas valoradas),
-                       types, migrations (v1–v5), seed (15 categorías cat-*, lista list-personal), repo (consultas,
+                       types, migrations (v1–v6), seed (15 categorías cat-*, lista list-personal), repo (consultas,
                        cola de escrituras, saveTransaction, budgetAlertFor, loadCategoryChoices, cuentas, grupos y saldos)
 src/ai/                gemini (cliente REST), pipeline, localParser, accountMatcher (cuentas y transferencias en una
                        frase), categorizer, emoji, config (SecureStore)
 src/hooks/             useData (useQuery con error/reload, useCurrentList), useHomeData, useKeyboardInset, useToday,
                        useCheckpointOnBackground, usePriceRefresh
-src/prices/            types (PriceProvider), yahoo, fallbacks (Finnhub, Twelve Data), config (claves en SecureStore),
+src/import/            xlsx (lector mínimo con fflate), xtb (reporte de xStation → operaciones y plata), __fixtures__
+src/prices/            types (PriceProvider), yahoo, trm (TRM oficial, datos.gov.co), fallbacks (Finnhub, Twelve Data), config (claves en SecureStore),
                        service (refreshPrices, intradía, búsqueda), __fixtures__ (respuestas reales de Yahoo)
 src/security/LockProvider.tsx
 src/components/        AppText, CategoryBars, TransactionRow, AmountInput, NumPad, PinPad, Sheet, PopoverMenu,
@@ -115,7 +118,8 @@ src/theme.ts           Paletas clara y oscura, color de la app, paleta pastel de
 - **Listas:** cada lista es independiente, con sus categorías, etiquetas, presupuestos y reglas de IA.
   **Cuentas: globales**, no por lista (decidido 10 nov).
 - **Cuentas:** el saldo nunca se guarda; sale de `opening_balance` y los movimientos (`listAccounts`). En una tarjeta
-  (`credit`) el saldo es deuda. "Cuadrar saldo" ajusta `opening_balance`, no crea movimientos. Una tarjeta nunca va en
+  (`credit`) el saldo es deuda. **Ninguna cuenta que no sea tarjeta puede quedar en negativo** por un movimiento o
+  una compra (`assertNoOverdraft`, "Saldo insuficiente"); solo `allowOverdraft` (datos de prueba, reporte de XTB). "Cuadrar saldo" ajusta `opening_balance`, no crea movimientos. Una tarjeta nunca va en
   un grupo; `broker` y `asset` siempre van en el grupo fijo Inversiones (`group-investments`).
 - **Transferencias:** una fila con `kind='transfer'`, `account_id` y `to_account_id` (`to_amount` solo entre monedas),
   sin categoría y sin repetición. `Kind` es solo gasto/ingreso (categorías, recurrentes); un movimiento usa
@@ -125,7 +129,10 @@ src/theme.ts           Paletas clara y oscura, color de la app, paleta pastel de
 - **Inversiones:** lo que se tiene sale de las operaciones (`trades`), nunca se guarda. Cantidad ×1e6, precio y tasa
   ×1e4, plata en unidad menor; los productos se hacen con BigInt (`valueMinor`). Cada compra es un lote y las ventas
   consumen FIFO; no se puede vender más de lo que había en ese momento. Comprar baja el saldo libre del bróker.
-  `quotes`, `price_history` y `fx_rates` son caché: no van al respaldo. La TRM se guarda como `USDCOP` (nunca al revés).
+  `quotes`, `price_history` y `fx_rates` son caché: no van al respaldo. La TRM se guarda como `USDCOP` (nunca al revés)
+  y sale de la **TRM oficial** (datos.gov.co); Yahoo `COP=X` (dólar de mercado) solo si esa falla.
+- **Importar de XTB:** las compras/ventas de "Cash Operations" son operaciones (`source_ref` = ID de XTB); depósitos,
+  dividendos e impuestos mueven el saldo libre por `opening_balance` (ids en el ajuste `xtb_cash_refs:<cuenta>`).
 - Una categoría oculta que tiene movimientos se lista igual (`listCategories`); guardar en ella la vuelve a mostrar.
 - Etiquetas en minúscula y sin espacios ("ropa de verano" → `#ropadeverano`), guardadas como JSON en `transactions.tags`.
 
@@ -155,6 +162,8 @@ src/theme.ts           Paletas clara y oscura, color de la app, paleta pastel de
   tarjeta, **saldos**, nombres de personas ni el texto crudo de notificaciones (de una notificación solo monto,
   comercio y fecha). Con cuentas: el prompt de voz lleva solo los **nombres** y el tipo de las cuentas para elegir
   una; el chat no recibe nada de cuentas ni las transferencias. Hay tests que lo cubren (`pipeline.test.ts`).
+  La voz entiende la moneda (`currency`, nunca convierte) y "cuadrar saldo" (`kind: "balance"`): el monto viaja en
+  las palabras del usuario, la app nunca manda saldos guardados.
 - **Precios:** a los servicios de precios solo se les manda el símbolo (VOO, NVDA…), nunca cantidades ni cuentas.
   El chat tampoco recibe nada de inversiones.
 - **API keys** nunca en el código ni en el repo (`.env.local` está ignorado). Daniel no las pega en el chat.
@@ -204,7 +213,7 @@ para **cómo funciona** cada pantalla. Para **cómo se ve**, gana el plan y el m
   cuenta.
 - **Inversiones:** XTB no tiene API (cerrada mar-2025); se importa el reporte Excel de xStation y los precios salen
   de APIs gratis (Yahoo Finance no oficial, Finnhub, Twelve Data). Gráfico Día/Semana/Mes/Año/Todo. Costo cero.
-  **Falta un reporte real de XTB** para escribir el parser: pedírselo a Daniel antes.
+  El importador lee el Excel de la **web** de xStation (el celular no exporta posiciones abiertas).
 - **Datos de prueba:** botón temporal (solo `__DEV__`) que pobla la app con datos inventados **guardados de verdad**
   en SQLite, incluidas inversiones con precios reales; se borra solo lo sembrado. Ver `docs/plan.md` sección E.
 
@@ -217,7 +226,7 @@ para **cómo funciona** cada pantalla. Para **cómo se ve**, gana el plan y el m
 | B | Auditoría: 15 puntos (migración v3, cola de escrituras, tests, lint, CI) | ✅ en `bloque-b-auditoria` (falta probar en el A34) |
 | C | Cuentas reales: grupos, vistas, activos/pasivos, transferencias (migración v4) | ✅ en `bloque-c-cuentas` (falta probar en el A34) |
 | A | Identidad (solo piel) | ✅ en `bloque-a-identidad` con tema oscuro, salvo logo/nombre (falta probar en el A34) |
-| D | Inversiones (migración v5): operaciones, precios gratis, gráfico | ✅ en `bloque-d-inversiones`, **falta el importador de XTB** (necesita un reporte real) |
+| D | Inversiones (migración v5): operaciones, precios gratis, gráfico | ✅ en `bloque-d-inversiones`; importador de XTB en `arreglos-prueba-a34` |
 | E | Datos de prueba (dev) | ✅ con cuentas e inversiones |
 | Fase 3 | Notificaciones y SMS (Wallet, Davivienda, Nu, Nequi), automático o con confirmación, de-duplicación | Futuro |
 | Fase 5 | Widget, OCR de recibos (ML Kit), "Compartir con la app" | Futuro |

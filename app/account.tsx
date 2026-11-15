@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AmountInput } from '../src/components/AmountInput';
 import { AppText } from '../src/components/AppText';
 import { IconButton } from '../src/components/IconButton';
 import { TransactionRow } from '../src/components/TransactionRow';
@@ -23,6 +24,7 @@ import { useQuery } from '../src/hooks/useData';
 import { useKeyboardInset } from '../src/hooks/useKeyboardInset';
 import { ACCOUNT_TYPE_LABEL } from '../src/lib/accounts';
 import { DEFAULT_CURRENCY, formatMoney } from '../src/lib/money';
+import { lastEmoji } from '../src/lib/text';
 import { showToast } from '../src/lib/toast';
 import { categoryPalette, fonts, radius } from '../src/theme';
 import { confirm } from '../src/lib/confirm';
@@ -42,8 +44,6 @@ const TYPE_HINT: Record<AccountType, string> = {
 };
 const CURRENCIES = ['COP', 'USD'];
 const MOVEMENTS_SHOWN = 30;
-
-const onlyDigits = (text: string) => text.replace(/\D/g, '').slice(0, 13);
 
 function isAccountType(value: string | undefined): value is AccountType {
   return TYPE_ORDER.includes(value as AccountType);
@@ -74,7 +74,6 @@ export default function AccountScreen() {
   const [saving, setSaving] = useState(false);
   // "Cuadrar saldo": null = closed, otherwise the digits being typed.
   const [realDigits, setRealDigits] = useState<string | null>(null);
-  const [realNegative, setRealNegative] = useState(false);
 
   const { data } = useQuery(
     async () => {
@@ -132,8 +131,13 @@ export default function AccountScreen() {
       credit_limit: limitDigits ? Number(limitDigits) : null,
     };
     try {
-      if (editingId) await updateAccount(db, editingId, input);
-      else await createAccount(db, input);
+      if (editingId) {
+        // What was typed in "Cuadrar saldo" counts even if "Listo" was never tapped.
+        if (realDigits) await setAccountBalance(db, editingId, Number(realDigits));
+        await updateAccount(db, editingId, input);
+      } else {
+        await createAccount(db, input);
+      }
       router.back();
     } catch (error) {
       setSaving(false);
@@ -152,11 +156,10 @@ export default function AccountScreen() {
 
   const applyRealBalance = async () => {
     if (!editingId || realDigits === null || realDigits === '') return;
-    const value = Number(realDigits) * (realNegative ? -1 : 1);
+    const value = Number(realDigits);
     try {
       await setAccountBalance(db, editingId, value);
       setRealDigits(null);
-      setRealNegative(false);
       showToast({ kind: 'success', emoji: shownEmoji, color, title: 'Saldo cuadrado', chip: formatMoney(value, currency) });
     } catch (error) {
       showToast({ kind: 'error', title: 'No se pudo cuadrar', subtitle: error instanceof Error ? error.message : String(error) });
@@ -194,7 +197,7 @@ export default function AccountScreen() {
           <View style={[styles.tile, { backgroundColor: tone(color).fill }]}>
             <TextInput
               value={emoji}
-              onChangeText={(text) => setEmoji([...text].slice(-2).join(''))}
+              onChangeText={(text) => setEmoji(lastEmoji(text))}
               placeholder={TYPE_EMOJI[type]}
               style={styles.emoji}
               accessibilityLabel="Emoji de la cuenta"
@@ -242,22 +245,18 @@ export default function AccountScreen() {
                   Escribe lo que {isCredit ? 'debes' : 'hay'} de verdad. No crea ningún gasto ni ingreso.
                 </AppText>
                 <View style={styles.adjustRow}>
-                  {!isCredit && (
-                    <Pressable onPress={() => setRealNegative((v) => !v)} style={[styles.chip, realNegative && styles.chipActive]} accessibilityLabel="Saldo negativo">
-                      <AppText weight="bold" size={13} color={realNegative ? colors.onText : colors.text}>
-                        −
-                      </AppText>
-                    </Pressable>
-                  )}
-                  <TextInput
-                    value={realDigits}
-                    onChangeText={(text) => setRealDigits(onlyDigits(text))}
-                    keyboardType="number-pad"
-                    autoFocus
-                    placeholder="0"
-                    placeholderTextColor={colors.textFaint}
-                    style={[styles.number, styles.flex]}
-                  />
+                  <View style={styles.flex}>
+                    <AmountInput
+                      digits={realDigits}
+                      onChangeDigits={setRealDigits}
+                      currency={account.currency}
+                      color={colors.text}
+                      size={24}
+                      placeholder="0"
+                      autoFocus
+                      label="Saldo real"
+                    />
+                  </View>
                   <Pressable onPress={applyRealBalance} disabled={realDigits === ''} style={[styles.chip, styles.chipActive, realDigits === '' && styles.disabled]}>
                     <AppText weight="bold" size={13} color={colors.onText}>
                       Listo
@@ -269,12 +268,9 @@ export default function AccountScreen() {
                     </AppText>
                   </Pressable>
                 </View>
-                {realDigits !== '' && (
-                  <AppText size={12} color={colors.textMuted}>
-                    Quedará en {realNegative ? '−' : ''}
-                    {formatMoney(Number(realDigits), currency)}
-                  </AppText>
-                )}
+                <AppText size={12} color={colors.textMuted}>
+                  {isCredit ? '' : 'No puede quedar en negativo. '}Con Guardar también se aplica.
+                </AppText>
               </View>
             )}
           </View>
@@ -316,21 +312,8 @@ export default function AccountScreen() {
 
             <AppText weight="semibold" size={12} color={colors.textMuted} style={styles.label}>
               {isCredit ? 'Lo que debes hoy' : investment ? 'Lo que vale hoy' : 'Lo que tiene hoy'}
-              {currency !== DEFAULT_CURRENCY ? ' (en centavos)' : ''}
             </AppText>
-            <TextInput
-              value={openingDigits}
-              onChangeText={(text) => setOpeningDigits(onlyDigits(text))}
-              keyboardType="number-pad"
-              placeholder="0"
-              placeholderTextColor={colors.textFaint}
-              style={styles.number}
-            />
-            {openingDigits !== '' && (
-              <AppText size={12} color={colors.textMuted}>
-                {formatMoney(Number(openingDigits), currency)} {currency !== DEFAULT_CURRENCY ? currency : ''}
-              </AppText>
-            )}
+            <AmountInput digits={openingDigits} onChangeDigits={setOpeningDigits} currency={currency} color={colors.text} size={24} placeholder="0" label="Saldo inicial" />
           </>
         )}
 
@@ -339,19 +322,7 @@ export default function AccountScreen() {
             <AppText weight="semibold" size={12} color={colors.textMuted} style={styles.label}>
               Cupo
             </AppText>
-            <TextInput
-              value={limitDigits}
-              onChangeText={(text) => setLimitDigits(onlyDigits(text))}
-              keyboardType="number-pad"
-              placeholder="Sin cupo"
-              placeholderTextColor={colors.textFaint}
-              style={styles.number}
-            />
-            {limitDigits !== '' && (
-              <AppText size={12} color={colors.textMuted}>
-                {formatMoney(Number(limitDigits), currency)}
-              </AppText>
-            )}
+            <AmountInput digits={limitDigits} onChangeDigits={setLimitDigits} currency={currency} color={colors.text} size={24} placeholder="Sin cupo" label="Cupo" />
           </>
         )}
 

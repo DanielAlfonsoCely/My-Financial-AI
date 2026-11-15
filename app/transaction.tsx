@@ -303,6 +303,19 @@ export default function TransactionScreen() {
 
   const save = async () => {
     if (!canSave || !listId) return;
+    // A reminder, not a rule: without an account the movement counts in the spending but no balance moves.
+    const noAccount = !isTransfer && !from && !(accountId && accountId === original.current?.account_id);
+    // New movements and the ones just dictated; an old movement saved "sin cuenta" is not asked again.
+    if (noAccount && accounts.length > 0 && (!editingId || info?.source === 'voice')) {
+      Keyboard.dismiss();
+      const saveAnyway = await confirm({
+        title: kind === 'income' ? '¿A qué cuenta entró la plata?' : '¿De dónde salió la plata?',
+        message: 'No elegiste cuenta, así que ningún saldo va a cambiar. Puedes elegirla o guardarlo así.',
+        confirmLabel: 'Guardar sin cuenta',
+        cancelLabel: 'Elegir cuenta',
+      });
+      if (!saveAnyway) return;
+    }
     setSaving(true);
     const input: TransactionInput = {
       kind,
@@ -429,7 +442,14 @@ export default function TransactionScreen() {
           style={styles.title}
         />
 
-        <AmountInput ref={amountRef} digits={digits} onChangeDigits={setDigits} color={tint} onSubmitEditing={() => Keyboard.dismiss()} />
+        <AmountInput
+          ref={amountRef}
+          digits={digits}
+          onChangeDigits={setDigits}
+          currency={from?.currency ?? DEFAULT_CURRENCY}
+          color={tint}
+          onSubmitEditing={() => Keyboard.dismiss()}
+        />
 
         {!isTransfer && (
           <CategoryChips
@@ -452,21 +472,9 @@ export default function TransactionScreen() {
             {crossCurrency && to && (
               <View style={styles.arrived}>
                 <AppText weight="semibold" size={12} color={colors.textMuted}>
-                  Llegó a {to.name} ({to.currency}, en centavos si la moneda los usa)
+                  Llegó a {to.name} ({to.currency})
                 </AppText>
-                <TextInput
-                  value={toDigits}
-                  onChangeText={(text) => setToDigits(text.replace(/\D/g, '').slice(0, 12))}
-                  keyboardType="number-pad"
-                  placeholder="0"
-                  placeholderTextColor={colors.textFaint}
-                  style={styles.arrivedInput}
-                />
-                {toAmount > 0 && (
-                  <AppText size={12} color={colors.textMuted}>
-                    {formatMoney(toAmount, to.currency)} {to.currency}
-                  </AppText>
-                )}
+                <AmountInput digits={toDigits} onChangeDigits={setToDigits} currency={to.currency} color={colors.text} size={22} placeholder="0" label="Lo que llegó" />
               </View>
             )}
             <AppText size={12} color={colors.textMuted}>

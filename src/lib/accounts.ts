@@ -71,6 +71,8 @@ export interface GroupSection<T extends AccountWithBalance = AccountWithBalance>
   id: string | null;
   name: string;
   emoji: string;
+  /** The color the user chose for the group; null = automatic. */
+  color: string | null;
   /** The fixed "Inversiones" group. */
   system: boolean;
   /** Sum of its accounts in pesos. */
@@ -90,15 +92,15 @@ export function groupAccounts<T extends AccountWithBalance>(accounts: T[], group
   const sum = (list: T[]) => list.reduce((s, a) => s + (baseValue(a, currency) ?? 0), 0);
   const all = sum(assets);
   const known = new Set(groups.map((g) => g.id));
-  const section = (id: string | null, name: string, emoji: string, system: boolean, list: T[]): GroupSection<T> => {
+  const section = (id: string | null, name: string, emoji: string, color: string | null, system: boolean, list: T[]): GroupSection<T> => {
     const total = sum(list);
-    return { id, name, emoji, system, total, share: all > 0 ? Math.max(0, total) / all : 0, accounts: list };
+    return { id, name, emoji, color, system, total, share: all > 0 ? Math.max(0, total) / all : 0, accounts: list };
   };
   const sections = groups.map((g) =>
-    section(g.id, g.name, g.emoji, g.system_key !== null, assets.filter((a) => a.group_id === g.id)),
+    section(g.id, g.name, g.emoji, g.color ?? null, g.system_key !== null, assets.filter((a) => a.group_id === g.id)),
   );
   const loose = assets.filter((a) => a.group_id === null || !known.has(a.group_id));
-  if (loose.length > 0) sections.push(section(null, 'Sin grupo', '🗂️', false, loose));
+  if (loose.length > 0) sections.push(section(null, 'Sin grupo', '🗂️', null, false, loose));
   return sections;
 }
 

@@ -9,6 +9,8 @@ export interface AccountRef {
   id: string;
   name: string;
   type: AccountType;
+  /** 'COP', 'USD'… Never the balance. */
+  currency?: string;
 }
 
 export interface AccountMention {

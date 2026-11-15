@@ -314,6 +314,11 @@ const MIGRATIONS: ((db: SQLiteDatabase) => Promise<void>)[] = [
       );
     `);
   },
+
+  // v6: a group of accounts can have its own color (null = one by its position, as before).
+  async (db) => {
+    await db.execAsync('ALTER TABLE account_groups ADD COLUMN color TEXT;');
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

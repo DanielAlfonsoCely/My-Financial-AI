@@ -193,7 +193,7 @@ describe('respaldo JSON', () => {
   });
   test('inversiones: las operaciones viajan y el portafolio queda igual; los precios no viajan', async () => {
     const source = await freshDb();
-    const xtb = await createAccount(source, { name: 'XTB', emoji: '📈', color: '#fff', type: 'broker', currency: 'USD', group_id: null, opening_balance: 100_000 });
+    const xtb = await createAccount(source, { name: 'XTB', emoji: '📈', color: '#fff', type: 'broker', currency: 'USD', group_id: null, opening_balance: 150_000 });
     const voo = await ensureInstrument(source, { symbol: 'VOO', name: 'Vanguard S&P 500 ETF', exchange: 'NYSEArca', currency: 'USD', provider_symbol: 'VOO' });
     await saveTrade(source, { account_id: xtb, instrument_id: voo, side: 'buy', quantity_e6: 2_000_000, price_e4: 6_000_000, executed_at: T - 86_400_000 });
     await saveTrade(source, { account_id: xtb, instrument_id: voo, side: 'sell', quantity_e6: 500_000, price_e4: 6_500_000, fee_minor: 100, executed_at: T });

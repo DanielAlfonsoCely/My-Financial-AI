@@ -1,14 +1,16 @@
 import { ensureInstrument, getPortfolio, listHistory, latestFxRates, saveTrade } from '../../db/investments';
 import { migrateDatabase } from '../../db/migrations';
-import { createAccount } from '../../db/repo';
+import { createAccount, getSetting } from '../../db/repo';
 import { openTestDatabase } from '../../test/sqlite';
 import { parseFinnhubQuote, parseTwelveQuote, parseTwelveSeries } from '../fallbacks';
-import { firstAnswer, rangeSince, refreshPrices } from '../service';
+import { firstAnswer, fxSourceSetting, rangeSince, refreshPrices } from '../service';
 import { PriceError, type PriceProvider } from '../types';
 import { daysFromChart, parseChart, parseSearch, quoteFromChart, yahooFxSymbol } from '../yahoo';
 
 // Real answers of the service, saved on 10 nov 2026.
 import copChart from '../__fixtures__/yahoo-cop-5d.json';
+import trmLatest from '../__fixtures__/trm-latest.json';
+import { parseTrm, TRM_URL, trmDay } from '../trm';
 import errorChart from '../__fixtures__/yahoo-error.json';
 import koChart from '../__fixtures__/yahoo-ko-1mo.json';
 import vooChart from '../__fixtures__/yahoo-voo-1d.json';
@@ -119,6 +121,23 @@ describe('respaldo entre servicios', () => {
   });
 });
 
+describe('TRM oficial (respuesta real de datos.gov.co)', () => {
+  test('lee el valor y su vigencia', () => {
+    expect(parseTrm(trmLatest)).toEqual({ rate_e4: 33_167_000, validFrom: '2026-11-14', validUntil: '2026-11-17' });
+  });
+
+  test('se guarda con el día de hoy mientras está vigente (la del viernes cubre el fin de semana)', () => {
+    const trm = parseTrm(trmLatest);
+    expect(trmDay(trm, '2026-11-15')).toBe('2026-11-15');
+    expect(trmDay(trm, '2026-11-20')).toBe('2026-11-14');
+  });
+
+  test('una respuesta rara no se guarda como tasa', () => {
+    expect(() => parseTrm([])).toThrow('formato');
+    expect(() => parseTrm([{ valor: 'abc', vigenciadesde: '2026-11-14T00:00:00.000' }])).toThrow('formato');
+  });
+});
+
 describe('refreshPrices', () => {
   const realFetch = global.fetch;
   afterEach(() => {
@@ -136,12 +155,13 @@ describe('refreshPrices', () => {
 
   const respond = (body: unknown, status = 200) => ({ ok: status >= 200 && status < 300, status, json: async () => body }) as Response;
 
-  test('guarda cotización, histórico y TRM; solo manda el símbolo', async () => {
+  test('guarda cotización, histórico y TRM oficial; solo manda el símbolo', async () => {
     const { db, xtb, voo } = await setup();
     const urls: string[] = [];
     global.fetch = jest.fn(async (input: unknown) => {
       const url = String(input);
       urls.push(url);
+      if (url === TRM_URL) return respond(trmLatest);
       if (url.includes('COP%3DX')) return respond(copChart);
       if (url.includes('interval=1d')) return respond(koChart);
       return respond(vooChart);
@@ -153,14 +173,38 @@ describe('refreshPrices', () => {
     const portfolio = (await getPortfolio(db, xtb))!;
     expect(portfolio.holdings[0]).toMatchObject({ price_e4: 6_895_000, value_minor: 68_950, gain_minor: 8_950 });
     expect((await listHistory(db, voo)).length).toBeGreaterThan(15);
-    expect((await latestFxRates(db)).get('USDCOP')?.rate_e4).toBe(32_968_400);
-    // Privacy: the requests carry the ticker and nothing else.
-    for (const url of urls) {
+    expect((await latestFxRates(db)).get('USDCOP')?.rate_e4).toBe(33_167_000);
+    expect(await getSetting(db, fxSourceSetting('USDCOP'))).toBe('trm');
+    // Privacy: the requests carry the ticker and nothing else (the TRM one, nothing at all).
+    for (const url of urls.filter((u) => u !== TRM_URL)) {
       expect(url).toMatch(/^https:\/\/query1\.finance\.yahoo\.com\/v8\/finance\/chart\/(VOO|COP%3DX)\?range=\w+&interval=\w+$/);
     }
 
     // Right after, without force, it does not ask again.
     expect((await refreshPrices(db)).ran).toBe(false);
+  });
+
+  test('si datos.gov.co no responde, usa el dólar de mercado y lo dice', async () => {
+    const { db } = await setup();
+    global.fetch = jest.fn(async (input: unknown) => {
+      const url = String(input);
+      if (url === TRM_URL) return respond({}, 503);
+      if (url.includes('COP%3DX')) return respond(copChart);
+      if (url.includes('interval=1d')) return respond(koChart);
+      return respond(vooChart);
+    }) as unknown as typeof fetch;
+    await refreshPrices(db, { force: true });
+    expect((await latestFxRates(db)).get('USDCOP')?.rate_e4).toBe(32_968_400);
+    expect(await getSetting(db, fxSourceSetting('USDCOP'))).toBe('yahoo');
+  });
+
+  test('una cuenta en dólares sin posiciones también trae la TRM', async () => {
+    const db = openTestDatabase();
+    await migrateDatabase(db);
+    await createAccount(db, { name: 'Ahorro USD', emoji: '💵', color: '#fff', type: 'savings', currency: 'USD', group_id: null });
+    global.fetch = jest.fn(async () => respond(trmLatest)) as unknown as typeof fetch;
+    expect((await refreshPrices(db, { force: true })).ran).toBe(true);
+    expect((await latestFxRates(db)).get('USDCOP')?.rate_e4).toBe(33_167_000);
   });
 
   test('sin conexión no rompe nada: queda el último precio conocido y dice por qué', async () => {

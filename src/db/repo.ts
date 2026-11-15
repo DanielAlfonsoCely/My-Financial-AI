@@ -2,6 +2,7 @@ import * as Crypto from 'expo-crypto';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { notifyDataChanged } from '../lib/events';
+import { DEFAULT_CURRENCY, formatMoney } from '../lib/money';
 import { clampStartDay, monthStartFor, shiftMonth } from '../lib/period';
 import { nextOccurrence, type Repeat } from '../lib/recurrence';
 import { normalizeTag, parseTags, serializeTags } from '../lib/tags';
@@ -90,7 +91,8 @@ export async function getSetting(db: SQLiteDatabase, key: string): Promise<strin
   return row?.value ?? null;
 }
 
-async function putSetting(db: SQLiteDatabase, key: string, value: string): Promise<void> {
+/** Raw write of a setting, for use inside a write already in the queue (writeTx). Elsewhere use setSetting. */
+export async function putSetting(db: SQLiteDatabase, key: string, value: string): Promise<void> {
   await db.runAsync(
     `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)
      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
@@ -517,9 +519,15 @@ async function resolveMoney(
   return { account_id: accountId, to_account_id: toId, to_amount: toAmount, currency: from.currency, category_id: null };
 }
 
-async function insertTransaction(db: SQLiteDatabase, listId: string, input: TransactionInput): Promise<string> {
+export interface WriteOptions {
+  /** Lets an account that holds money go below zero (test data, imports that must match the bank). */
+  allowOverdraft?: boolean;
+}
+
+async function insertTransaction(db: SQLiteDatabase, listId: string, input: TransactionInput, options: WriteOptions = {}): Promise<string> {
   assertValidInput(input);
   const money = await resolveMoney(db, input);
+  const before = await balancesOf(db, [money.account_id, money.to_account_id]);
   const id = uuid();
   const now = Date.now();
   const tags = input.tags ?? [];
@@ -547,14 +555,15 @@ async function insertTransaction(db: SQLiteDatabase, listId: string, input: Tran
     now,
     now,
   );
+  if (!options.allowOverdraft) await assertNoOverdraft(db, before);
   await addMissingTags(db, listId, tags);
   await unhideCategory(db, money.category_id);
   return id;
 }
 
-export async function createTransaction(db: SQLiteDatabase, listId: string, input: TransactionInput): Promise<string> {
+export async function createTransaction(db: SQLiteDatabase, listId: string, input: TransactionInput, options: WriteOptions = {}): Promise<string> {
   assertValidInput(input);
-  const id = await writeTx(db, () => insertTransaction(db, listId, input));
+  const id = await writeTx(db, () => insertTransaction(db, listId, input, options));
   notifyDataChanged();
   return id;
 }
@@ -565,6 +574,7 @@ async function changeTransaction(db: SQLiteDatabase, id: string, input: Transact
   if (!current) throw new Error('El movimiento ya no existe.');
   const tags = input.tags ?? parseTags(current.tags);
   const money = await resolveMoney(db, input, current);
+  const before = await balancesOf(db, [current.account_id, current.to_account_id, money.account_id, money.to_account_id]);
   await db.runAsync(
     `UPDATE transactions
      SET kind = ?, amount = ?, currency = ?, category_id = ?, account_id = ?, to_account_id = ?, to_amount = ?,
@@ -585,6 +595,7 @@ async function changeTransaction(db: SQLiteDatabase, id: string, input: Transact
     Date.now(),
     id,
   );
+  await assertNoOverdraft(db, before);
   await addMissingTags(db, current.list_id, tags);
   await unhideCategory(db, money.category_id);
 }
@@ -1001,7 +1012,7 @@ export function listAccountGroups(db: SQLiteDatabase): Promise<AccountGroup[]> {
   return db.getAllAsync<AccountGroup>('SELECT * FROM account_groups WHERE deleted_at IS NULL ORDER BY sort_order, created_at');
 }
 
-export async function createAccountGroup(db: SQLiteDatabase, name: string, emoji: string): Promise<string> {
+export async function createAccountGroup(db: SQLiteDatabase, name: string, emoji: string, color: string | null = null): Promise<string> {
   const clean = name.trim();
   if (!clean) throw new Error('Ponle un nombre al grupo.');
   const id = uuid();
@@ -1012,19 +1023,19 @@ export async function createAccountGroup(db: SQLiteDatabase, name: string, emoji
       'SELECT COALESCE(MAX(sort_order), 0) + 1 AS n FROM account_groups WHERE system_key IS NULL',
     );
     await db.runAsync(
-      'INSERT INTO account_groups (id, name, emoji, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
-      id, clean, emoji.trim(), order?.n ?? 1, now, now,
+      'INSERT INTO account_groups (id, name, emoji, color, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      id, clean, emoji.trim(), color, order?.n ?? 1, now, now,
     );
   });
   notifyDataChanged();
   return id;
 }
 
-export async function updateAccountGroup(db: SQLiteDatabase, id: string, name: string, emoji: string): Promise<void> {
+export async function updateAccountGroup(db: SQLiteDatabase, id: string, name: string, emoji: string, color: string | null = null): Promise<void> {
   const clean = name.trim();
   if (!clean) throw new Error('Ponle un nombre al grupo.');
   await enqueueWrite(() =>
-    db.runAsync('UPDATE account_groups SET name = ?, emoji = ?, updated_at = ? WHERE id = ?', clean, emoji.trim(), Date.now(), id),
+    db.runAsync('UPDATE account_groups SET name = ?, emoji = ?, color = ?, updated_at = ? WHERE id = ?', clean, emoji.trim(), color, Date.now(), id),
   );
   notifyDataChanged();
 }
@@ -1203,6 +1214,7 @@ export async function setAccountBalance(db: SQLiteDatabase, id: string, realBala
     const row = await db.getFirstAsync<Account & { delta: number }>(`${SELECT_ACCOUNTS_WITH_DELTA} WHERE a.id = ?`, id);
     if (!row) throw new Error('Esa cuenta ya no existe.');
     const current = withBalance(row);
+    if (realBalance < 0 && current.type !== 'credit') throw new Error('El saldo no puede quedar en negativo.');
     if (current.balance === realBalance) return;
     await db.runAsync(
       'UPDATE accounts SET opening_balance = ?, updated_at = ? WHERE id = ?',
@@ -1210,6 +1222,47 @@ export async function setAccountBalance(db: SQLiteDatabase, id: string, realBala
     );
   });
   notifyDataChanged();
+}
+
+/** "Saldo insuficiente": a movement would leave an account that holds money below zero. */
+export class InsufficientFundsError extends Error {
+  constructor(
+    readonly accountName: string,
+    readonly available: number,
+    readonly missing: number,
+    readonly currency: string,
+  ) {
+    const code = currency === DEFAULT_CURRENCY ? '' : ` ${currency}`;
+    super(`Saldo insuficiente en ${accountName}: tiene ${formatMoney(Math.max(0, available), currency)}${code} y faltan ${formatMoney(missing, currency)}${code}.`);
+    this.name = 'InsufficientFundsError';
+  }
+}
+
+/** Balances of some accounts right now (archived ones included), inside the current write. */
+export async function balancesOf(db: SQLiteDatabase, ids: (string | null | undefined)[]): Promise<AccountWithBalance[]> {
+  const unique = [...new Set(ids.filter((id): id is string => !!id))];
+  if (unique.length === 0) return [];
+  const rows = await db.getAllAsync<Account & { delta: number }>(
+    `${SELECT_ACCOUNTS_WITH_DELTA} WHERE a.id IN (${unique.map(() => '?').join(', ')})`,
+    ...unique,
+  );
+  return rows.map(withBalance);
+}
+
+/**
+ * Accounts that hold money (everything but a credit card) never go below zero because of a write.
+ * Only a write that makes a balance worse is refused: an account that already was negative (old
+ * data) can still receive money or have its movements fixed.
+ */
+export async function assertNoOverdraft(db: SQLiteDatabase, before: AccountWithBalance[]): Promise<void> {
+  const after = await balancesOf(db, before.map((a) => a.id));
+  for (const a of after) {
+    if (a.type === 'credit' || a.deleted_at) continue;
+    const prev = before.find((b) => b.id === a.id);
+    if (prev && a.balance < 0 && a.balance < prev.balance) {
+      throw new InsufficientFundsError(a.name, prev.balance, -a.balance, a.currency);
+    }
+  }
 }
 
 /** Latest movements that touch the account (as origin or destination), any list. */

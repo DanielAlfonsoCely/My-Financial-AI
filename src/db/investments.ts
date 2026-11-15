@@ -7,7 +7,8 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { notifyDataChanged } from '../lib/events';
 import { DEFAULT_CURRENCY } from '../lib/money';
 import { buildPositions, convertMinor, OversellError, type Position, valueMinor } from '../lib/portfolio';
-import { listAccounts, writeTx } from './repo';
+import type { XtbReport } from '../import/xtb';
+import { assertNoOverdraft, balancesOf, getSetting, listAccounts, putSetting, type WriteOptions, writeTx } from './repo';
 import type { Account, AccountWithBalance, Instrument, Quote, Trade, TradeSide } from './types';
 
 const uuid = () => Crypto.randomUUID();
@@ -98,7 +99,7 @@ async function assertNoOversell(db: SQLiteDatabase, accountId: string): Promise<
   buildPositions(trades);
 }
 
-async function writeTrade(db: SQLiteDatabase, id: string | null, input: TradeInput): Promise<string> {
+async function writeTrade(db: SQLiteDatabase, id: string | null, input: TradeInput, options: WriteOptions = {}): Promise<string> {
   if (!isPositiveInt(input.quantity_e6)) throw new Error('Escribe la cantidad.');
   if (!isPositiveInt(input.price_e4)) throw new Error('Escribe el precio por unidad.');
   const fee = input.fee_minor ?? 0;
@@ -117,6 +118,8 @@ async function writeTrade(db: SQLiteDatabase, id: string | null, input: TradeInp
   }
 
   const gross = valueMinor(input.quantity_e6, input.price_e4, instrument.currency);
+  const previous = id ? await getTrade(db, id) : null;
+  const before = await balancesOf(db, [input.account_id, previous?.account_id]);
   const now = Date.now();
   const tradeId = id ?? uuid();
   if (id) {
@@ -139,12 +142,14 @@ async function writeTrade(db: SQLiteDatabase, id: string | null, input: TradeInp
   }
   // Checked after writing and inside the transaction: if it does not hold, everything rolls back.
   await assertNoOversell(db, input.account_id);
+  // A buy is paid with the free cash of the account, which can't go below zero.
+  if (!options.allowOverdraft) await assertNoOverdraft(db, before);
   return tradeId;
 }
 
 /** Creates a trade, or edits it when `id` is given. A sell can never exceed what was held at its moment. */
-export async function saveTrade(db: SQLiteDatabase, input: TradeInput, id: string | null = null): Promise<string> {
-  const tradeId = await writeTx(db, () => writeTrade(db, id, input));
+export async function saveTrade(db: SQLiteDatabase, input: TradeInput, id: string | null = null, options: WriteOptions = {}): Promise<string> {
+  const tradeId = await writeTx(db, () => writeTrade(db, id, input, options));
   notifyDataChanged();
   return tradeId;
 }
@@ -187,10 +192,170 @@ export async function importTrades(db: SQLiteDatabase, trades: ImportedTrade[]):
         continue;
       }
       const instrumentId = await findOrInsertInstrument(db, t.instrument);
-      await writeTrade(db, null, { ...t, instrument_id: instrumentId, source: 'import', source_ref: t.source_ref });
+      // The broker's report is the truth: its cash is not checked trade by trade.
+      await writeTrade(db, null, { ...t, instrument_id: instrumentId, source: 'import', source_ref: t.source_ref }, { allowOverdraft: true });
       added++;
     }
     return { added, skipped };
+  });
+  notifyDataChanged();
+  return result;
+}
+
+// ---------- XTB report ----------
+
+/** Ids of the report's cash operations already added to an account, so a second import adds nothing. */
+const xtbCashKey = (accountId: string) => `xtb_cash_refs:${accountId}`;
+
+async function seenXtbCash(db: SQLiteDatabase, accountId: string): Promise<Set<string>> {
+  try {
+    const raw: unknown = JSON.parse((await getSetting(db, xtbCashKey(accountId))) ?? '[]');
+    return new Set(Array.isArray(raw) ? raw.map(String) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+export interface XtbImportPlan {
+  /** Trades not in the app yet. */
+  newTrades: XtbReport['trades'];
+  /** Trades already imported (same id). */
+  knownTrades: number;
+  /** Deposits, dividends, taxes… not added yet. */
+  newCash: XtbReport['cash'];
+  newCashMinor: number;
+  /** Free cash now, and after the import (with and without the cash operations). */
+  cashNow: number;
+  cashAfter: number;
+  cashAfterWithoutCash: number;
+  /** Movements already in the account that look like one of the new deposits (same amount, ±3 days). */
+  lookalikes: { title: string; amount: number; occurred_at: number }[];
+}
+
+/** What importing the report would do, without writing anything. */
+export async function planXtbImport(db: SQLiteDatabase, accountId: string, report: XtbReport): Promise<XtbImportPlan> {
+  const account = (await listAccounts(db)).find((a) => a.id === accountId);
+  if (!account) throw new Error('Esa cuenta ya no existe.');
+  const newTrades: XtbReport['trades'] = [];
+  for (const t of report.trades) {
+    const seen = await db.getFirstAsync('SELECT 1 FROM trades WHERE source_ref = ? AND deleted_at IS NULL', t.source_ref);
+    if (!seen) newTrades.push(t);
+  }
+  const seenCash = await seenXtbCash(db, accountId);
+  const newCash = report.cash.filter((c) => !seenCash.has(c.source_ref));
+  const newCashMinor = newCash.reduce((s, c) => s + c.amount_minor, 0);
+  const tradesNet = newTrades.reduce((s, t) => {
+    const gross = valueMinor(t.quantity_e6, t.price_e4, account.currency);
+    return s + (t.side === 'sell' ? gross - t.fee_minor : -(gross + t.fee_minor));
+  }, 0);
+  const lookalikes: XtbImportPlan['lookalikes'] = [];
+  for (const c of newCash.filter((x) => x.amount_minor > 0 && x.type.toLowerCase() === 'deposit')) {
+    const rows = await db.getAllAsync<{ title: string; amount: number; occurred_at: number }>(
+      `SELECT title, CASE WHEN to_account_id = ? THEN COALESCE(to_amount, amount) ELSE amount END AS amount, occurred_at
+       FROM transactions
+       WHERE deleted_at IS NULL AND ((account_id = ? AND kind = 'income') OR to_account_id = ?)
+         AND occurred_at BETWEEN ? AND ?`,
+      accountId, accountId, accountId, c.at - 3 * 86_400_000, c.at + 3 * 86_400_000,
+    );
+    lookalikes.push(...rows.filter((r) => r.amount === c.amount_minor));
+  }
+  return {
+    newTrades,
+    knownTrades: report.trades.length - newTrades.length,
+    newCash,
+    newCashMinor,
+    cashNow: account.balance,
+    cashAfter: account.balance + newCashMinor + tradesNet,
+    cashAfterWithoutCash: account.balance + tradesNet,
+    lookalikes,
+  };
+}
+
+export interface XtbImportResult {
+  added: number;
+  known: number;
+  cashAdded: number;
+  /** Symbols where what the app holds after the import differs from the report's open positions. */
+  mismatches: { symbol: string; app_e6: number; report_e6: number }[];
+}
+
+/**
+ * Saves an XTB report into a broker account, all or nothing. Trades already imported (same id) are
+ * skipped. With `includeCash`, the deposits, dividends, taxes… not added before move the free cash
+ * (through the opening balance, like "Cuadrar saldo": they are not spending or income of a list).
+ */
+export async function importXtbReport(
+  db: SQLiteDatabase,
+  accountId: string,
+  report: XtbReport,
+  options: { includeCash: boolean },
+): Promise<XtbImportResult> {
+  const result = await writeTx(db, async () => {
+    const account = await db.getFirstAsync<Account>('SELECT * FROM accounts WHERE id = ? AND deleted_at IS NULL', accountId);
+    if (!account) throw new Error('Esa cuenta ya no existe.');
+    if (account.type !== 'broker') throw new Error('El reporte de XTB va en una cuenta de bróker.');
+
+    let cashAdded = 0;
+    if (options.includeCash) {
+      const seen = await seenXtbCash(db, accountId);
+      const fresh = report.cash.filter((c) => !seen.has(c.source_ref));
+      if (fresh.length > 0) {
+        const delta = fresh.reduce((s, c) => s + c.amount_minor, 0);
+        await db.runAsync('UPDATE accounts SET opening_balance = opening_balance + ?, updated_at = ? WHERE id = ?', delta, Date.now(), accountId);
+        for (const c of fresh) seen.add(c.source_ref);
+        await putSetting(db, xtbCashKey(accountId), JSON.stringify([...seen]));
+      }
+      cashAdded = fresh.length;
+    }
+
+    let added = 0;
+    let known = 0;
+    for (const t of report.trades) {
+      const seen = await db.getFirstAsync('SELECT 1 FROM trades WHERE source_ref = ? AND deleted_at IS NULL', t.source_ref);
+      if (seen) {
+        known++;
+        continue;
+      }
+      const instrumentId = await findOrInsertInstrument(db, t.instrument);
+      // The broker's report is the truth: its cash is not checked trade by trade.
+      await writeTrade(
+        db,
+        null,
+        {
+          account_id: accountId,
+          instrument_id: instrumentId,
+          side: t.side,
+          quantity_e6: t.quantity_e6,
+          price_e4: t.price_e4,
+          fee_minor: t.fee_minor,
+          executed_at: t.executed_at,
+          source: 'import',
+          source_ref: t.source_ref,
+        },
+        { allowOverdraft: true },
+      );
+      added++;
+    }
+
+    // Check against what XTB says is open now.
+    const [trades, instruments] = await Promise.all([
+      db.getAllAsync<Trade>('SELECT * FROM trades WHERE account_id = ? AND deleted_at IS NULL', accountId),
+      db.getAllAsync<Instrument>('SELECT * FROM instruments'),
+    ]);
+    const bySymbol = new Map<string, number>();
+    for (const p of buildPositions(trades, { strict: false }).values()) {
+      const symbol = instruments.find((i) => i.id === p.instrumentId)?.provider_symbol;
+      if (symbol) bySymbol.set(symbol, (bySymbol.get(symbol) ?? 0) + p.quantity_e6);
+    }
+    const mismatches: XtbImportResult['mismatches'] = [];
+    if (report.openPositions.size > 0) {
+      for (const symbol of new Set([...bySymbol.keys(), ...report.openPositions.keys()])) {
+        const app = bySymbol.get(symbol) ?? 0;
+        const inReport = report.openPositions.get(symbol) ?? 0;
+        if (Math.abs(app - inReport) > 1) mismatches.push({ symbol, app_e6: app, report_e6: inReport });
+      }
+    }
+    return { added, known, cashAdded, mismatches };
   });
   notifyDataChanged();
   return result;

@@ -19,7 +19,7 @@ import { deleteTransaction, getCurrentListId, getTransaction } from '../src/db/r
 import type { TransactionWithCategory } from '../src/db/types';
 import { useKeyboardInset } from '../src/hooks/useKeyboardInset';
 import { onDataChanged } from '../src/lib/events';
-import { formatMoney } from '../src/lib/money';
+import { DEFAULT_CURRENCY, formatMoney } from '../src/lib/money';
 import { withSystemDialog } from '../src/lib/security';
 import { checkBudgetAlerts } from '../src/lib/budgetAlert';
 import { showToast } from '../src/lib/toast';
@@ -33,6 +33,9 @@ const ON_GRADIENT = '#FFFFFF';
 const VOICE_RECORDING = { ...RecordingPresets.HIGH_QUALITY, sampleRate: 16_000, numberOfChannels: 1, bitRate: 32_000 };
 const MAX_SECONDS = 60;
 
+/** "$25.000", or "$300,00 USD" in another currency. */
+const money = (amount: number, currency: string) => `${formatMoney(amount, currency)}${currency === DEFAULT_CURRENCY ? '' : ` ${currency}`}`;
+
 type Phase = 'starting' | 'recording' | 'typing' | 'processing' | 'summary';
 
 /**
@@ -43,7 +46,7 @@ type Phase = 'starting' | 'recording' | 'typing' | 'processing' | 'summary';
  */
 export default function VoiceScreen() {
   const styles = useStyles();
-  const { colors, accent, name } = useTheme();
+  const { colors, accent, accentSoft, accentDeep, name } = useTheme();
   // The recording screen keeps the light-theme gradient in both themes, so its white text always reads.
   const gradientDeep = accents.light[name].accentDeep;
   const db = useSQLiteContext();
@@ -135,29 +138,41 @@ export default function VoiceScreen() {
 
   const showResult = async (capture: CaptureResult) => {
     void checkBudgetAlerts(db, capture.created.map((c) => ({ id: c.id })));
-    // Part of what was said could not be saved (a transfer without its accounts): say so after the other toasts.
+    // Part of what was said could not be saved (not enough money, no account…): say so after the other toasts.
     if (capture.warning) {
       const subtitle = capture.warning;
-      setTimeout(() => showToast({ kind: 'error', title: 'Faltó un movimiento', subtitle }), 6000);
+      setTimeout(() => showToast({ kind: 'error', title: 'Algo no se guardó', subtitle }), capture.created.length + capture.balances.length > 0 ? 6000 : 0);
+    }
+    // Balances set by voice ("en Nu tengo 850 mil"): no movement to show, a toast says it.
+    for (const b of capture.balances) {
+      showToast({ kind: 'success', emoji: '⚖️', title: `Saldo de ${b.accountName} cuadrado`, chip: `${money(b.amount, b.currency)}` });
     }
     // The movements are saved; if the user already left, a toast is enough.
     if (!mounted.current) {
-      showToast({ kind: 'success', emoji: '✅', title: `${capture.created.length} movimiento${capture.created.length === 1 ? '' : 's'} agregado${capture.created.length === 1 ? '' : 's'}` });
+      if (capture.created.length > 0) {
+        showToast({ kind: 'success', emoji: '✅', title: `${capture.created.length} movimiento${capture.created.length === 1 ? '' : 's'} agregado${capture.created.length === 1 ? '' : 's'}` });
+      }
+      return;
+    }
+    if (capture.created.length === 0) {
+      router.back();
       return;
     }
     if (capture.created.length === 1) {
       const m = capture.created[0];
       const saved = await getTransaction(db, m.id);
       if (!mounted.current) return;
+      const missing = capture.missingAccount.length > 0;
       showToast(
         m.kind === 'transfer'
-          ? { kind: 'success', emoji: '🔁', title: saved ? `${saved.account_name ?? ''} → ${saved.to_account_name ?? ''}` : m.title, chip: formatMoney(m.amount) }
+          ? { kind: 'success', emoji: '🔁', title: saved ? `${saved.account_name ?? ''} → ${saved.to_account_name ?? ''}` : m.title, chip: money(m.amount, m.currency) }
           : {
               kind: 'success',
               emoji: saved?.category_emoji ?? (m.kind === 'income' ? '💵' : '🧾'),
               color: saved?.category_color ?? undefined,
               title: saved?.category_name ?? m.title,
-              chip: `${m.kind === 'income' ? '+' : '-'} ${formatMoney(m.amount)}`,
+              subtitle: missing ? `No dijiste ${m.kind === 'income' ? 'a qué cuenta entró' : 'de dónde salió'}: elígela aquí.` : undefined,
+              chip: `${m.kind === 'income' ? '+' : '-'} ${money(m.amount, m.currency)}`,
             },
       );
       router.replace({ pathname: '/transaction', params: { id: m.id } });
@@ -236,6 +251,9 @@ export default function VoiceScreen() {
     });
   };
 
+  // Dictated without saying the account, and still without one (it may have been picked since).
+  const missingRows = result ? rows.filter((r) => r.kind !== 'transfer' && !r.account_id && result.missingAccount.some((m) => m.id === r.id)) : [];
+
   if (phase === 'summary' && result) {
     return (
       <View style={[styles.summary, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }]}>
@@ -251,6 +269,14 @@ export default function VoiceScreen() {
           <AppText size={13} color={colors.textMuted}>
             Toca uno para editarlo.
           </AppText>
+          {missingRows.length > 0 && (
+            <View style={[styles.reminder, { backgroundColor: accentSoft }]}>
+              <Feather name="credit-card" size={16} color={accentDeep} />
+              <AppText weight="semibold" size={13} color={accentDeep} style={styles.flex}>
+                {missingRows.length === 1 ? `"${missingRows[0].title}" quedó` : `${missingRows.length} quedaron`} sin cuenta: no dijiste de dónde salió la plata. Toca para elegirla, o déjalos así.
+              </AppText>
+            </View>
+          )}
         </View>
         <ScrollView contentContainerStyle={styles.summaryList}>
           {rows.map((r) => (
@@ -423,6 +449,14 @@ const useStyles = makeStyles((colors) => ({
   summary: {
     flex: 1,
     backgroundColor: colors.background,
+  },
+  reminder: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 12,
+    borderRadius: 14,
+    marginTop: 4,
   },
   summaryHeader: {
     paddingHorizontal: 24,

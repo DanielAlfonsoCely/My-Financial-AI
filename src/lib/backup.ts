@@ -29,9 +29,10 @@ const FORMAT = 'my-financial-ai-backup';
 /**
  * v1: categories, transactions, settings. v2 adds lists, tags, recurring, budgets and AI rules.
  * v3 adds account groups, accounts and transfers. v4 adds instruments and trades (prices and
- * exchange rates are a cache and are fetched again, so they are not in the file). Older files still import.
+ * exchange rates are a cache and are fetched again, so they are not in the file). v5 adds the color of
+ * the account groups. Older files still import.
  */
-const FORMAT_VERSION = 4;
+const FORMAT_VERSION = 5;
 
 interface BackupFile {
   format: typeof FORMAT;
@@ -176,7 +177,7 @@ function upsertSql(table: string, columns: string[]): string {
 
 const COLUMNS = {
   lists: ['id', 'name', 'emoji', 'sort_order', 'created_at', 'updated_at', 'deleted_at'],
-  account_groups: ['id', 'name', 'emoji', 'system_key', 'sort_order', 'created_at', 'updated_at', 'deleted_at'],
+  account_groups: ['id', 'name', 'emoji', 'color', 'system_key', 'sort_order', 'created_at', 'updated_at', 'deleted_at'],
   accounts: [
     'id', 'name', 'emoji', 'color', 'group_id', 'subtitle', 'type', 'currency', 'opening_balance', 'credit_limit',
     'sort_order', 'created_at', 'updated_at', 'deleted_at',

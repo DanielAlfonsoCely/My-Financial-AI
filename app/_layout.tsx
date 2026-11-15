@@ -51,6 +51,7 @@ function AppShell() {
       <Stack.Screen name="account-group" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="trade" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="investments" />
+      <Stack.Screen name="xtb-import" />
       <Stack.Screen name="prices" />
       <Stack.Screen name="security" />
       <Stack.Screen name="categories" />

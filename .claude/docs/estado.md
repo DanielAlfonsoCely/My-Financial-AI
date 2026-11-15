@@ -9,15 +9,25 @@ Actualizar al cerrar cada tarea: qué se hizo, en qué rama/PR y qué quedó pen
 | B | Auditoría (15 puntos de `plan.md` B), migración v3, tests, lint y CI | ✅ Hecho, falta probar en el A34 | en `main` (PR #3) |
 | C | Cuentas reales con grupos, vista general/agrupada, activos/pasivos, transferencias (migración v4) | ✅ Hecho, falta probar en el A34 | en `main` (PR #4) |
 | A | Identidad (solo piel): acento lila/azul, Figtree + Bricolage, sin componentes nativos, sin hora en movimientos, Apariencia | ✅ Hecho (con tema oscuro) salvo logo y nombre (esperan a Daniel); falta probar en el A34 | `bloque-a-identidad` (sale de `bloque-d-inversiones`, subida, sin PR) |
-| D | Inversiones: operaciones, precios gratis, gráfico (migración v5) | ✅ Hecho salvo el importador de XTB (falta el reporte real); falta probar en el A34 | `bloque-d-inversiones` (subida, sin PR) |
+| D | Inversiones: operaciones, precios gratis, gráfico (migración v5) | ✅ Hecho, con el importador de XTB (en `arreglos-prueba-a34`); falta probar en el A34 | `bloque-d-inversiones` (subida, sin PR) |
 | E | Botón de datos de prueba (solo `__DEV__`) | ✅ Con cuentas e inversiones | `bloque-d-inversiones` |
+| — | Arreglos de la primera prueba en el A34 (10 puntos), migración v6, importador de XTB, TRM oficial | ✅ Hecho, falta probar en el A34 | `arreglos-prueba-a34` (sale de `bloque-a-identidad`, sin subir, sin PR) |
 
 ## Pendiente de Daniel
 
 - Confirmar el nombre "Cauce" y el logo (o elegir otro): con eso se regeneran el ícono y el splash y se cambia
   el nombre en `app.json`, Configuración y la pantalla de bloqueo.
-- **XTB:** el reporte de posiciones **abiertas** solo sale desde la **web** de xStation (Historial → Órdenes o
-  Posiciones abiertas → Exportar, Excel). El celular solo exporta las cerradas. Mientras tanto, registrar a mano.
+- **Arreglos de la prueba en el A34** (rama `arreglos-prueba-a34`, exportar un respaldo JSON antes: migración v6):
+  - Crear una cuenta y cuadrar saldo: el número sale con puntos de miles; en una cuenta en USD, "300,00".
+  - Cuadrar saldo escribiendo el valor y tocando solo **Guardar** (sin Listo): debe quedar aplicado.
+  - Un gasto mayor que el saldo de una cuenta (no tarjeta): "Saldo insuficiente", no se guarda. Igual por voz.
+  - Guardar un gasto sin cuenta: pregunta "¿De dónde salió la plata?" con "Guardar sin cuenta" / "Elegir cuenta".
+  - Voz: "en Nequi tengo 50 mil" cuadra el saldo; "ingresé 300 dólares a XTB" queda en 300,00 USD.
+  - Editar un grupo: el emoji no acepta letras; elegir un color y verlo en la vista agrupada.
+  - Inversiones → botón de descarga → elegir el Excel de xStation. Si XTB ya tenía compras anotadas a mano o el
+    depósito de 1.200.000 USD de la prueba de voz, **borrarlos antes** (la pantalla avisa si ve un depósito parecido
+    y si las posiciones no cuadran con XTB).
+  - Al lado del valor en pesos debe decir "TRM $3.316,70" (la oficial), no 3.302.
 - **Notificaciones (Fase 3):** mandar ejemplos reales de notificaciones y SMS de Davivienda, Nu, Nequi y Wallet.
 - **Bloque A en el A34:**
   - Letra Figtree en todo y cifras grandes en Bricolage; nada en Nunito.
@@ -35,8 +45,6 @@ Actualizar al cerrar cada tarea: qué se hizo, en qué rama/PR y qué quedó pen
     En oscuro las barras de categorías y cuentas son de un tono profundo con la cifra en el pastel de la
     categoría (no bloques claros), el texto no debe "brillar", y las hojas y menús se ven un paso más claros
     que el fondo.
-- **Mandar un reporte real exportado de XTB** (xStation → Historial de cuenta → Exportar) para escribir el
-  importador: es lo único que falta del bloque D.
 - **Bloque D en el A34** (exportar un respaldo JSON antes):
   - Poblar datos de prueba y abrir XTB desde el panel de cuentas: valor, Hoy, Total, los cinco rangos del gráfico.
   - Deslizar hacia abajo para actualizar; ponerlo en modo avión y ver que queda el último precio.
@@ -64,6 +72,52 @@ Actualizar al cerrar cada tarea: qué se hizo, en qué rama/PR y qué quedó pen
   - "Borrar datos de prueba" y confirmar que todo vuelve a como estaba.
 
 ## Bitácora
+
+### 2026-11-15 · Arreglos de la primera prueba en el A34, rama `arreglos-prueba-a34`
+
+Los 10 puntos que mandó Daniel:
+
+1. **Montos con puntos de miles** al crear una cuenta, en el cupo y en "Cuadrar saldo": usan `AmountInput`, que ahora
+   recibe `currency`. En pesos mantiene el cursor; en USD se llena como caja registradora (3,0,0,0,0 → 300,00) y
+   muestra el código. La hoja de movimiento usa la moneda de la cuenta elegida (antes 300 USD se veía como 30.000).
+2. **Cuadrar saldo por voz:** Gemini tiene un `kind: "balance"` ("en Nu tengo 850 mil") que llama a
+   `setAccountBalance`; no crea movimientos. Privacidad: el monto que dice el usuario viaja en su audio, pero la app
+   sigue sin mandar ningún saldo guardado. Sin clave de Gemini, una frase de saldo no se lee como gasto.
+3. **Sin saldo negativo:** `assertNoOverdraft` en `insertTransaction`, `changeTransaction` y `writeTrade`
+   (`InsufficientFundsError`: "Saldo insuficiente en Nu: tiene $X y faltan $Y"). Aplica a todo menos la tarjeta.
+   Solo se niega lo que empeora un saldo: una cuenta que ya estaba en negativo puede recibir plata. Las copias de
+   recurrentes, el respaldo, los datos de prueba (`allowOverdraft`) y el reporte de XTB no se revisan. Cuadrar
+   saldo no acepta negativos (se quitó el botón "−"). Por voz, lo que no alcanza va como aviso y el resto se guarda.
+4. **Recordatorio de cuenta:** al guardar un gasto o ingreso nuevo (o recién dictado) sin cuenta, una confirmación
+   ofrece "Guardar sin cuenta" o "Elegir cuenta". No se agregó "N/A": guardar sin cuenta ya es eso. En el resumen de
+   voz, un aviso lista lo que quedó sin cuenta; con un solo movimiento, el aviso va en el toast.
+5. **Emoji del grupo y de la cuenta:** `lastEmoji()` (`lib/text.ts`) solo deja el último emoji (familias, banderas y
+   tonos de piel incluidos); las letras se ignoran.
+6. **Importador de XTB** con el reporte real de Daniel (anonimizado en `src/import/__fixtures__/xtb-report.xlsx`):
+   - `src/import/xlsx.ts`: lector mínimo de .xlsx con `fflate` (JS puro, funciona en Expo Go).
+   - `src/import/xtb.ts`: "Cash Operations" → cada `OPEN BUY x(/total) @ p` es una compra (`CLOSE BUY` una venta),
+     con el `ID` de XTB como `source_ref`; las compras parciales quedan como lotes. Lo demás (depósito, dividendo,
+     retención, intereses) mueve el saldo libre por `opening_balance`, como cuadrar saldo, y sus ids se guardan en
+     el ajuste `xtb_cash_refs:<cuenta>`; no son gasto ni ingreso. Lo cancelado se salta (y la fila original de esa
+     posición). "Open Positions" sirve para comprobar: si no cuadra, el toast dice en qué símbolo.
+   - Pantalla `app/xtb-import.tsx` (botón de descarga en Inversiones): muestra qué entra, el saldo libre antes y
+     después, y avisa si ya hay un depósito parecido anotado a mano. Con el reporte de Daniel quedan sus 7
+     posiciones y $2,26 USD libres, igual que el "Total" de XTB.
+   - El reporte de ejemplo no traía ninguna orden cancelada; la regla está probada con una hoja armada a mano.
+7. **Voz y dólares:** Gemini tenía "monto en pesos colombianos" fijo y convertía. Ahora devuelve `currency` y el
+   monto tal cual; si la moneda no coincide con la cuenta, no se guarda y lo explica. El parser local nunca lee
+   "dólares" (se lo deja a Gemini). En Inversiones, al lado del valor en pesos se ve la tasa y su fuente.
+8. **Guardar en una cuenta aplica lo escrito en "Cuadrar saldo"** aunque no se haya tocado "Listo".
+9. **TRM:** la app usaba `COP=X` de Yahoo, que es el dólar de mercado del momento (3.302,49 el 14 nov), no la TRM.
+   Ahora USD→COP sale de la TRM oficial de la Superfinanciera en datos.gov.co (dataset `32sa-8pi3`, sin clave; la
+   misma que publica el Banco de la República: 3.316,70 vigente del 14 al 17 nov). Yahoo queda de respaldo y la
+   pantalla dice "dólar … (precio de mercado)". Se guarda con el día de hoy mientras está vigente. También se
+   trae aunque no haya posiciones, si hay una cuenta en otra moneda. La fuente va en el ajuste `fx_source_USDCOP`.
+10. **Color del grupo:** migración **v6** (`account_groups.color`, null = automático por posición), respaldo
+    formato 5, selector con "Auto" en la pantalla del grupo.
+
+Verificación: tsc, lint (0 errores), 256 tests. `expo-doctor` 19/20: falla solo la consulta a React Native
+Directory por una respuesta inesperada del servidor. Sin probar en el celular. Dependencia nueva: `fflate` (JS).
 
 ### 2026-11-14 · Tema oscuro según las guías oficiales, rama `bloque-a-identidad`
 

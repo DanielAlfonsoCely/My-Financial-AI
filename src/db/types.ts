@@ -50,6 +50,8 @@ export interface Category extends Row {
 export interface AccountGroup extends Row {
   name: string;
   emoji: string;
+  /** One of the category pastels; null = picked by its position in the panel. */
+  color: string | null;
   /** 'investments' for the fixed group; null for the user's own. */
   system_key: string | null;
   sort_order: number;

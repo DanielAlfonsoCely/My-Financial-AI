@@ -8,6 +8,7 @@ import { getSetting, setSetting } from '../db/repo';
 import type { Instrument } from '../db/types';
 import { DEFAULT_CURRENCY } from '../lib/money';
 import { getPriceKey } from './config';
+import { fetchTrm, trmDay } from './trm';
 import { finnhub, twelveData } from './fallbacks';
 import {
   type HistoryRange,
@@ -21,6 +22,8 @@ import {
 import { yahoo, yahooFxSymbol } from './yahoo';
 
 export const SETTING_PRICES_REFRESHED_AT = 'prices_refreshed_at';
+/** Where the last saved rate of a pair came from: 'trm' (official) or the price service's name. */
+export const fxSourceSetting = (pair: string) => `fx_source_${pair}`;
 /** While the app is open, prices are asked for again after this long. */
 export const REFRESH_EVERY_MS = 15 * 60_000;
 const DAY_MS = 86_400_000;
@@ -78,7 +81,9 @@ let running: Promise<RefreshResult> | null = null;
 
 /**
  * Fetches the price of every instrument that has trades, their daily history when it is missing or
- * a day old, and the exchange rate to pesos. Never throws: a failure leaves the cache as it was.
+ * a day old, and the exchange rate to pesos of every foreign currency in use (in an instrument or an
+ * account). USD→COP is the official TRM, with the market rate only as a fallback. Never throws: a
+ * failure leaves the cache as it was.
  * Without `force` it does nothing if the last refresh was less than 15 minutes ago.
  */
 export function refreshPrices(db: SQLiteDatabase, options: { force?: boolean } = {}): Promise<RefreshResult> {
@@ -91,8 +96,13 @@ export function refreshPrices(db: SQLiteDatabase, options: { force?: boolean } =
 async function run(db: SQLiteDatabase, force: boolean): Promise<RefreshResult> {
   const now = Date.now();
   const last = Number((await getSetting(db, SETTING_PRICES_REFRESHED_AT)) ?? 0);
-  const instruments = await listTradedInstruments(db);
-  if (instruments.length === 0 || (!force && now - last < REFRESH_EVERY_MS)) {
+  const [instruments, accountCurrencies] = await Promise.all([
+    listTradedInstruments(db),
+    db.getAllAsync<{ currency: string }>('SELECT DISTINCT currency FROM accounts WHERE deleted_at IS NULL'),
+  ]);
+  const foreign = new Set([...instruments.map((i) => i.currency), ...accountCurrencies.map((a) => a.currency)]);
+  foreign.delete(DEFAULT_CURRENCY);
+  if ((instruments.length === 0 && foreign.size === 0) || (!force && now - last < REFRESH_EVERY_MS)) {
     return { ran: false, updated: 0, failed: [], error: null };
   }
 
@@ -120,20 +130,34 @@ async function run(db: SQLiteDatabase, force: boolean): Promise<RefreshResult> {
     }
   }
 
-  // Exchange rate of every foreign currency in use, to show the portfolio in pesos.
-  for (const currency of new Set(instruments.map((i) => i.currency))) {
-    if (currency === DEFAULT_CURRENCY) continue;
+  // Exchange rate of every foreign currency in use, to show the portfolio and the accounts in pesos.
+  let rates = 0;
+  for (const currency of foreign) {
+    const pair = `${currency}${DEFAULT_CURRENCY}`;
+    if (currency === 'USD') {
+      try {
+        const trm = await fetchTrm();
+        await saveFxRates(db, pair, [{ day: trmDay(trm, isoDay(now)), rate_e4: trm.rate_e4 }]);
+        await setSetting(db, fxSourceSetting(pair), 'trm');
+        rates++;
+        continue;
+      } catch {
+        // The open data portal is down: the market rate is better than nothing (and it says so).
+      }
+    }
     try {
-      const { value } = await firstAnswer(providers, (p) =>
+      const { value, provider } = await firstAnswer(providers, (p) =>
         p.name === 'yahoo' ? p.quote(yahooFxSymbol(currency, DEFAULT_CURRENCY)) : p.name === 'twelvedata' ? p.quote(`${currency}/${DEFAULT_CURRENCY}`) : null,
       );
-      await saveFxRates(db, `${currency}${DEFAULT_CURRENCY}`, [{ day: isoDay(now), rate_e4: value.price_e4 }]);
+      await saveFxRates(db, pair, [{ day: isoDay(now), rate_e4: value.price_e4 }]);
+      await setSetting(db, fxSourceSetting(pair), provider);
+      rates++;
     } catch (e) {
       note(e);
     }
   }
 
-  if (updated > 0) await setSetting(db, SETTING_PRICES_REFRESHED_AT, String(now));
+  if (updated > 0 || (instruments.length === 0 && rates > 0)) await setSetting(db, SETTING_PRICES_REFRESHED_AT, String(now));
   return { ran: true, updated, failed, error };
 }
 

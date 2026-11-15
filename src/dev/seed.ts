@@ -206,7 +206,7 @@ async function populate(db: SQLiteDatabase, now: number): Promise<void> {
 
   let voiceLeft = 12;
   const add = (listId: string, input: Omit<TransactionInput, 'currency'> & { source?: TransactionSource }) =>
-    createTransaction(db, listId, { currency: 'COP', ...input });
+    createTransaction(db, listId, { currency: 'COP', ...input }, { allowOverdraft: true });
   const spend = (listId: string, title: string, amount: number, categoryId: string | null, accountId: string | null, at: number, tags: string[] = []) => {
     // A few came in by voice, to show the origin in "Más información".
     const source: TransactionSource = voiceLeft > 0 && chance(0.04) ? (voiceLeft--, 'voice') : 'manual';
@@ -299,7 +299,7 @@ async function populate(db: SQLiteDatabase, now: number): Promise<void> {
       quantity_e6: Math.round(units * 1_000_000),
       price_e4: Math.round(unitPrice * 10_000),
       executed_at: on(back, day, 10),
-    });
+    }, null, { allowOverdraft: true });
   await trade(voo, 'buy', 0.3512, 598.2, 4, 6);
   await trade(nvda, 'buy', 0.8, 138.5, 4, 12);
   await trade(msft, 'buy', 0.15, 440, 2, 6);

@@ -34,7 +34,8 @@ async function setup() {
 beforeEach(() => {
   mockKey = null;
   mockGenerate.mockClear();
-  mockGenerateJson.mockClear();
+  mockGenerateJson.mockReset();
+  mockGenerateJson.mockResolvedValue({ transcript: '', transactions: [] });
 });
 
 describe('texto libre sin Gemini', () => {
@@ -75,12 +76,87 @@ describe('texto libre sin Gemini', () => {
   });
 });
 
+describe('voz con Gemini: monedas, saldos y cuentas', () => {
+  const answer = (...transactions: Record<string, unknown>[]) => ({
+    transcript: 'x',
+    transactions: transactions.map((t) => ({ title: 'X', currency: 'COP', kind: 'expense', category: '', account: '', to_account: '', date: '', tags: [], ...t })),
+  });
+
+  test('"ingresé 300 dólares a XTB" se guarda en dólares, sin convertir', async () => {
+    const { db } = await setup();
+    const xtb = await createAccount(db, { name: 'XTB', emoji: '📈', color: '#fff', type: 'broker', currency: 'USD', group_id: null });
+    mockKey = 'clave';
+    mockGenerateJson.mockResolvedValueOnce(answer({ title: 'Depósito', amount: 300, currency: 'USD', kind: 'income', account: 'XTB' }));
+    const result = await createFromText(db, LIST, 'ingresé 300 dólares a XTB');
+    expect(result.created[0]).toMatchObject({ amount: 30_000, currency: 'USD' });
+    expect(await getTransaction(db, result.created[0].id)).toMatchObject({ amount: 30_000, currency: 'USD', account_id: xtb });
+    expect((await getAccount(db, xtb))?.balance).toBe(30_000);
+    // The local parser never reads dollars as pesos: it goes to Gemini.
+    expect(mockGenerateJson).toHaveBeenCalledTimes(1);
+  });
+
+  test('dólares en una cuenta en pesos, o sin cuenta, no se guardan: explica por qué', async () => {
+    const { db } = await setup();
+    mockKey = 'clave';
+    mockGenerateJson.mockResolvedValueOnce(
+      answer({ title: 'Uber', amount: 12.5, currency: 'USD', account: 'Nequi' }, { title: 'Libro', amount: 20, currency: 'USD' }, { title: 'Café', amount: 5000 }),
+    );
+    const result = await createFromText(db, LIST, 'uber 12,5 dólares con nequi, libro 20 dólares y café 5 mil');
+    expect(result.created.map((c) => c.title)).toEqual(['Café']);
+    expect(result.warning).toContain('No convierto monedas');
+    expect(result.warning).toContain('di la cuenta en USD');
+  });
+
+  test('sin clave de Gemini, una frase en dólares no se guarda como pesos', async () => {
+    const { db } = await setup();
+    await expect(createFromText(db, LIST, 'netflix 15 dólares')).rejects.toThrow('dólares');
+    expect(await count(db, 'transactions')).toBe(0);
+  });
+
+  test('"en Nequi tengo 50 mil" cuadra el saldo sin crear ningún movimiento', async () => {
+    const { db, nequi } = await setup();
+    mockKey = 'clave';
+    mockGenerateJson.mockResolvedValueOnce(answer({ title: 'Saldo', amount: 50000, kind: 'balance', account: 'nequi' }));
+    const result = await createFromText(db, LIST, 'en Nequi tengo 50 mil');
+    expect(result.created).toEqual([]);
+    expect(result.balances).toEqual([{ accountId: nequi, accountName: 'Nequi', amount: 50_000, currency: 'COP' }]);
+    expect((await getAccount(db, nequi))?.balance).toBe(50_000);
+    expect(await count(db, 'transactions')).toBe(0);
+  });
+
+  test('un saldo sin cuenta conocida no se aplica y lo explica', async () => {
+    const { db } = await setup();
+    mockKey = 'clave';
+    mockGenerateJson.mockResolvedValueOnce(answer({ title: 'Saldo', amount: 50000, kind: 'balance', account: 'Banco inventado' }));
+    await expect(createFromText(db, LIST, 'cuadra el banco en 50 mil')).rejects.toThrow('no supe de qué cuenta');
+  });
+
+  test('un gasto dictado que pasa el saldo no se guarda: avisa saldo insuficiente', async () => {
+    const { db, nequi } = await setup();
+    mockKey = 'clave';
+    mockGenerateJson.mockResolvedValueOnce(answer({ title: 'Mercado', amount: 200000, account: 'Nequi' }, { title: 'Café', amount: 5000, account: 'Nequi' }));
+    const result = await createFromText(db, LIST, 'mercado 200 mil y café 5 mil con nequi');
+    expect(result.created.map((c) => c.title)).toEqual(['Café']);
+    expect(result.warning).toContain('Saldo insuficiente en Nequi');
+    expect((await getAccount(db, nequi))?.balance).toBe(98_765 - 5_000);
+  });
+
+  test('lo que se dictó sin cuenta queda marcado para recordarlo', async () => {
+    const { db, nequi } = await setup();
+    mockKey = 'clave';
+    mockGenerateJson.mockResolvedValueOnce(answer({ title: 'Almuerzo', amount: 18000 }, { title: 'Taxi', amount: 12000, account: 'Nequi' }));
+    const result = await createFromText(db, LIST, 'lo de hoy: el almuerzo y el taxi');
+    expect(result.missingAccount.map((m) => m.title)).toEqual(['Almuerzo']);
+    expect(result.created.find((c) => c.title === 'Taxi')?.accountId).toBe(nequi);
+  });
+});
+
 describe('privacidad: qué recibe Gemini', () => {
-  test('el contexto de IA solo carga id, nombre y tipo de las cuentas', async () => {
+  test('el contexto de IA solo carga id, nombre, tipo y moneda de las cuentas', async () => {
     const { db } = await setup();
     const ctx = await loadAiContext(db, LIST);
     expect(ctx.accounts).toHaveLength(4);
-    for (const account of ctx.accounts) expect(Object.keys(account).sort()).toEqual(['id', 'name', 'type']);
+    for (const account of ctx.accounts) expect(Object.keys(account).sort()).toEqual(['currency', 'id', 'name', 'type']);
   });
 
   test('el prompt de voz lleva los nombres de las cuentas y ningún saldo ni cupo', async () => {

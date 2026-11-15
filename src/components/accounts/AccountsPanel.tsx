@@ -45,7 +45,7 @@ const newAccount = (params: { groupId?: string; type?: string } = {}) => router.
 const GROUP_COLORS = [4, 6, 5, 2, 1, 9, 11, 12, 0, 3].map((i) => categoryPalette[i]);
 const INVESTMENTS_COLOR = categoryPalette[13];
 const groupColor = (section: GroupSection<ValuedAccount>, index: number, noGroup: string) =>
-  section.system ? INVESTMENTS_COLOR : section.id === null ? noGroup : GROUP_COLORS[index % GROUP_COLORS.length];
+  section.system ? INVESTMENTS_COLOR : section.id === null ? noGroup : section.color ?? GROUP_COLORS[index % GROUP_COLORS.length];
 
 const barHeight = (value: number, scale: number) =>
   MIN_HEIGHT + (MAX_HEIGHT - MIN_HEIGHT) * Math.min(1, Math.max(0, value) / Math.max(scale, 1));

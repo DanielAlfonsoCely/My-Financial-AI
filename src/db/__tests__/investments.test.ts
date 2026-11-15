@@ -149,6 +149,13 @@ describe('operaciones', () => {
     expect(await count(db, 'instruments')).toBe(2);
   });
 
+  test('no se puede comprar con más plata de la que hay libre en el bróker', async () => {
+    const { db, xtb, voo, buy } = await setup();
+    // 1.000 USD free: 2 VOO at 598,20 cost 1.196,40.
+    await expect(saveTrade(db, buy(voo, 2, 598.2, T))).rejects.toThrow('Saldo insuficiente en XTB');
+    expect((await getAccount(db, xtb))?.balance).toBe(100_000);
+  });
+
   test('comprar baja el saldo libre y sube las posiciones: la cuenta vale lo mismo', async () => {
     const { db, xtb, voo, buy } = await setup();
     await saveTrade(db, buy(voo, 0.3512, 598.2, T));

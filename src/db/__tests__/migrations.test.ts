@@ -5,7 +5,7 @@ import { migrateDatabase, SCHEMA_VERSION } from '../migrations';
 import { DEFAULT_CATEGORIES, PERSONAL_LIST_ID } from '../seed';
 
 const T0 = 1_750_000_000_000;
-const LATEST = 5;
+const LATEST = 6;
 
 async function onboardingDone(db: SQLiteDatabase): Promise<string | null> {
   const row = await db.getFirstAsync<{ value: string }>("SELECT value FROM settings WHERE key = 'onboarding_done'");
@@ -315,7 +315,7 @@ describe('migraciones', () => {
       const tables = [...V2_TABLES, 'settings', 'accounts', 'account_groups'];
       const before = await snapshot(db, tables);
 
-      await migrateDatabase(db);
+      await migrateDatabase(db, 5);
 
       expect(await userVersion(db)).toBe(5);
       expect(await snapshot(db, tables)).toEqual(before);
@@ -327,7 +327,7 @@ describe('migraciones', () => {
       await migrateDatabase(db, 1);
       await fillV1(db);
       await migrateDatabase(db);
-      expect(await userVersion(db)).toBe(5);
+      expect(await userVersion(db)).toBe(LATEST);
       expect(await count(db, 'transactions')).toBe(4);
       expect(await onboardingDone(db)).toBe('true');
     });
@@ -353,6 +353,32 @@ describe('migraciones', () => {
       await insert('t6', 'buy', 1, null);
       await insert('t7', 'buy', 1, null);
       expect(await count(db, 'trades')).toBe(3);
+    });
+  });
+
+  describe('v6: color de los grupos', () => {
+    test('desde v5 con grupos y cuentas: nada cambia y el color empieza vacío', async () => {
+      const db = openTestDatabase();
+      await migrateDatabase(db, 5);
+      await db.runAsync("INSERT INTO account_groups (id, name, emoji, sort_order, created_at, updated_at) VALUES ('g1', 'Bancos', '🏦', 1, ?, ?)", T0, T0);
+      await db.runAsync("INSERT INTO accounts (id, name, color, type, group_id, created_at, updated_at) VALUES ('dav', 'Davivienda', '#fff', 'savings', 'g1', ?, ?)", T0, T0);
+      const before = await snapshot(db, ['accounts']);
+
+      await migrateDatabase(db);
+
+      expect(await userVersion(db)).toBe(6);
+      expect(await snapshot(db, ['accounts'])).toEqual(before);
+      const group = await db.getFirstAsync<{ name: string; color: string | null }>("SELECT name, color FROM account_groups WHERE id = 'g1'");
+      expect(group).toEqual({ name: 'Bancos', color: null });
+    });
+
+    test('desde v1 con datos llega a v6', async () => {
+      const db = openTestDatabase();
+      await migrateDatabase(db, 1);
+      await fillV1(db);
+      await migrateDatabase(db);
+      expect(await userVersion(db)).toBe(6);
+      expect(await count(db, 'transactions')).toBe(4);
     });
   });
 });

@@ -3,16 +3,17 @@
 //
 // Privacy (see project rules): Gemini only receives phrases, titles, amounts, dates, category and tag
 // names. Never account numbers, balances, names of people or raw bank notifications.
-// About accounts it gets only their names and kind (to pick one when dictating); the chat gets
-// nothing about accounts at all.
+// About accounts it gets only their names, kind and currency (to pick one when dictating); the chat
+// gets nothing about accounts at all. "Cuadrar saldo" by voice: the amount the user says travels in
+// their own words (the audio), but the app never sends the balances it has stored.
 
 import { File } from 'expo-file-system';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { createTransaction, listAiRules, listBudgets, listCategories, listRecentTransactions, listTags } from '../db/repo';
+import { createTransaction, InsufficientFundsError, listAiRules, listBudgets, listCategories, listRecentTransactions, listTags, setAccountBalance } from '../db/repo';
 import type { AccountType, AiRule, Category, Kind, TransactionKind, TransactionSource } from '../db/types';
 import { startOfDay, withCurrentTime } from '../lib/dates';
-import { DEFAULT_CURRENCY, formatMoney } from '../lib/money';
+import { currencyDecimals, DEFAULT_CURRENCY, formatMoney } from '../lib/money';
 import { normalizeTag, parseTags } from '../lib/tags';
 import { capitalizeFirst, normalize } from '../lib/text';
 import { type AccountRef, guessTransfer, pickPaymentAccount } from './accountMatcher';
@@ -29,7 +30,7 @@ export interface AiContext {
   rules: AiRule[];
   history: HistoryItem[];
   tags: string[];
-  /** Name and kind of the user's accounts. Balances are deliberately not loaded here. */
+  /** Name, kind and currency of the user's accounts. Balances are deliberately not loaded here. */
   accounts: AccountRef[];
 }
 
@@ -39,7 +40,7 @@ export async function loadAiContext(db: SQLiteDatabase, listId: string): Promise
     listAiRules(db, listId),
     listRecentTransactions(db, listId, 400),
     listTags(db, listId),
-    db.getAllAsync<AccountRef>('SELECT id, name, type FROM accounts WHERE deleted_at IS NULL ORDER BY sort_order, created_at'),
+    db.getAllAsync<AccountRef>('SELECT id, name, type, currency FROM accounts WHERE deleted_at IS NULL ORDER BY sort_order, created_at'),
   ]);
   return {
     categories,
@@ -188,22 +189,41 @@ export interface CreatedMovement {
   id: string;
   title: string;
   amount: number;
+  currency: string;
   kind: TransactionKind;
   categoryId: string | null;
+  accountId: string | null;
   occurredAt: number;
+}
+
+/** "En Nu tengo 850 mil": the account's balance was set to what the user said (no movement is created). */
+export interface BalanceSet {
+  accountId: string;
+  accountName: string;
+  amount: number;
+  currency: string;
 }
 
 export interface CaptureResult {
   transcript: string;
   created: CreatedMovement[];
-  /** Something that was understood but could not be saved (a transfer without its accounts). */
+  balances: BalanceSet[];
+  /** Expenses or incomes saved without saying the account, while the user has accounts. */
+  missingAccount: CreatedMovement[];
+  /** What was understood but could not be saved (no accounts for a transfer, not enough money…). */
   warning?: string;
 }
 
+/** 'balance' = "cuadrar saldo": what an account really has. */
+type DraftKind = TransactionKind | 'balance';
+
 interface DraftMovement {
   title: string;
+  /** Minor units of `currency`. */
   amount: number;
-  kind: TransactionKind;
+  /** What the user said: COP unless they named another currency. Never converted. */
+  currency: string;
+  kind: DraftKind;
   /** Category name proposed by Gemini, if any. */
   category?: string;
   occurredAt: number | null;
@@ -224,15 +244,16 @@ const EXTRACTION_SCHEMA = {
         type: 'object',
         properties: {
           title: { type: 'string', description: 'Descripción corta (1 a 5 palabras) en español, sin el monto.' },
-          amount: { type: 'integer', description: 'Monto en pesos colombianos, entero y positivo.' },
-          kind: { type: 'string', enum: ['expense', 'income', 'transfer'] },
+          amount: { type: 'number', description: 'Monto positivo en la moneda que dijo el usuario, sin convertir. Pesos enteros; dólares pueden llevar centavos (12.5).' },
+          currency: { type: 'string', enum: ['COP', 'USD'], description: 'COP salvo que el usuario diga dólares o USD.' },
+          kind: { type: 'string', enum: ['expense', 'income', 'transfer', 'balance'] },
           category: { type: 'string', description: 'Nombre exacto de una categoría de la lista, o vacío.' },
           account: { type: 'string', description: 'Nombre exacto de una cuenta del usuario, o vacío.' },
           to_account: { type: 'string', description: 'Solo si kind es transfer: nombre exacto de la cuenta de destino. Si no, vacío.' },
           date: { type: 'string', description: 'Fecha YYYY-MM-DD.' },
           tags: { type: 'array', items: { type: 'string' }, description: 'Solo etiquetas existentes que el usuario mencionó.' },
         },
-        required: ['title', 'amount', 'kind', 'category', 'account', 'to_account', 'date', 'tags'],
+        required: ['title', 'amount', 'currency', 'kind', 'category', 'account', 'to_account', 'date', 'tags'],
       },
     },
   },
@@ -244,6 +265,7 @@ interface ExtractionAnswer {
   transactions?: {
     title?: string;
     amount?: number;
+    currency?: string;
     kind?: string;
     category?: string;
     account?: string;
@@ -265,13 +287,14 @@ const ACCOUNT_KIND: Record<AccountType, string> = {
 /** What Gemini learns about the accounts: names and kind, so it can pick one. Nothing else. */
 function accountRules(accounts: AccountRef[]): string[] {
   if (accounts.length === 0) {
-    return ['- account y to_account: siempre vacíos. kind nunca es "transfer".'];
+    return ['- account y to_account: siempre vacíos. kind nunca es "transfer" ni "balance".'];
   }
   return [
     '- account: el nombre EXACTO de la cuenta del usuario con la que pagó o donde recibió, solo si la menciona. Si no la menciona, vacío.',
     '- Si movió plata entre sus PROPIAS cuentas (retiro en cajero, pasar de una cuenta a otra, pagar la tarjeta de crédito): kind = "transfer", account = cuenta de origen, to_account = cuenta de destino, category vacío. Un retiro en cajero entra a la cuenta de efectivo. Si no puedes saber las dos cuentas, deja vacía la que falte.',
     '- Mandarle plata a otra persona NO es "transfer": es un gasto.',
-    `Cuentas del usuario (solo nombres):\n${accounts.map((a) => `- ${a.name} (${ACCOUNT_KIND[a.type]})`).join('\n')}`,
+    '- Si dice cuánto TIENE de verdad en una cuenta, o pide cuadrar o ajustar su saldo ("en Nu tengo 850 mil", "cuadra Nequi en 120 mil", "el saldo de Davivienda es 2 palos", "en la tarjeta debo 300 mil"): kind = "balance", account = esa cuenta, amount = lo que dijo, title = "Saldo", category vacío. No es un gasto ni un ingreso.',
+    `Cuentas del usuario (solo nombres):\n${accounts.map((a) => `- ${a.name} (${ACCOUNT_KIND[a.type]}${a.currency && a.currency !== DEFAULT_CURRENCY ? `, en ${a.currency}` : ''})`).join('\n')}`,
   ];
 }
 
@@ -281,7 +304,8 @@ export function extractionSystem(ctx: AiContext, text: string): string {
     todayLine(),
     'Reglas:',
     '- Un movimiento por cada compra o ingreso mencionado. Si menciona varias cosas con montos separados, crea un movimiento por cada una. No sumes montos separados.',
-    '- Montos en pesos colombianos (COP), enteros. "mil" = ×1.000, "luca(s)" = mil pesos cada una, "palo(s)" = un millón cada uno, "k" = mil. "25 mil" = 25000.',
+    '- Montos en pesos colombianos (COP), enteros, salvo que diga otra moneda. "mil" = ×1.000, "luca(s)" = mil pesos cada una, "palo(s)" = un millón cada uno, "k" = mil. "25 mil" = 25000.',
+    '- Si dice dólares, USD o "verdes": currency = "USD" y amount en dólares tal cual ("300 dólares" = 300). NUNCA conviertas entre monedas.',
     '- Si no hay monto, no crees el movimiento.',
     '- kind: "income" si le pagaron, recibió o ganó dinero; si no, "expense".',
     '- date: relativa a hoy ("ayer", "hace 3 días", "el lunes"). Si no dice fecha, usa hoy. Nunca una fecha futura.',
@@ -313,12 +337,14 @@ function draftsFromAnswer(answer: ExtractionAnswer, ctx: AiContext): DraftMoveme
     .filter((t) => Number.isFinite(t.amount) && (t.amount as number) > 0 && typeof t.title === 'string')
     .slice(0, 10)
     .map((t): DraftMovement => {
-      const kind: TransactionKind = t.kind === 'income' ? 'income' : t.kind === 'transfer' ? 'transfer' : 'expense';
+      const kind: DraftKind = t.kind === 'income' ? 'income' : t.kind === 'transfer' ? 'transfer' : t.kind === 'balance' ? 'balance' : 'expense';
+      const currency = t.currency === 'USD' ? 'USD' : DEFAULT_CURRENCY;
       return {
         title: capitalizeFirst(String(t.title)).slice(0, 80),
-        amount: Math.round(t.amount as number),
+        amount: Math.round((t.amount as number) * 10 ** currencyDecimals(currency)),
+        currency,
         kind,
-        category: kind === 'transfer' ? '' : t.category ?? '',
+        category: kind === 'transfer' || kind === 'balance' ? '' : t.category ?? '',
         occurredAt: parseIsoDate(t.date),
         tags: (t.tags ?? []).map(normalizeTag).filter((tag) => known.has(tag)),
         accountId: accountId(t.account),
@@ -327,6 +353,9 @@ function draftsFromAnswer(answer: ExtractionAnswer, ctx: AiContext): DraftMoveme
     });
 }
 
+const FOREIGN_CURRENCY = /\b(d[oó]lar(es)?|usd|us\$|verdes)(?![a-z])/i;
+const BALANCE_PHRASE = /\b(saldo|cuadr\w*|tengo|me quedan?|ajust\w*)\b/i;
+
 const TRANSFER_WITHOUT_ACCOUNTS = 'Entendí una transferencia, pero no supe entre qué cuentas. Regístrala con el botón Transferir del panel de cuentas.';
 
 /**
@@ -334,6 +363,13 @@ const TRANSFER_WITHOUT_ACCOUNTS = 'Entendí una transferencia, pero no supe entr
  * "retiré 80 mil de Davivienda" never becomes an expense.
  */
 export function localDrafts(text: string, ctx: AiContext, now = new Date()): { drafts: DraftMovement[]; confident: boolean; warning?: string } {
+  // Another currency or a balance to set: only Gemini reads those (the local parser only knows pesos).
+  if (FOREIGN_CURRENCY.test(text)) {
+    return { drafts: [], confident: false, warning: 'Para montos en dólares agrega tu clave de Gemini, o regístralo desde el botón + con la cuenta en USD.' };
+  }
+  if (BALANCE_PHRASE.test(text)) {
+    return { drafts: [], confident: false, warning: 'Para cuadrar un saldo hablando agrega tu clave de Gemini, o usa Cuadrar saldo en la cuenta.' };
+  }
   const guess = guessTransfer(text, ctx.accounts);
   if (guess.status === 'unresolved') return { drafts: [], confident: false, warning: guess.reason };
   if (guess.status === 'ok') {
@@ -345,52 +381,98 @@ export function localDrafts(text: string, ctx: AiContext, now = new Date()): { d
     }
     const m = parsed.movements[0];
     return {
-      drafts: [{ title: guess.title, amount: m.amount, kind: 'transfer', occurredAt: m.occurredAt, accountId: guess.fromId, toAccountId: guess.toId }],
+      drafts: [{ title: guess.title, amount: m.amount, currency: DEFAULT_CURRENCY, kind: 'transfer', occurredAt: m.occurredAt, accountId: guess.fromId, toAccountId: guess.toId }],
       confident: true,
     };
   }
   const paid = pickPaymentAccount(text, ctx.accounts);
   const parsed = parseFreeText(paid.text, now);
-  return { drafts: parsed.movements.map((m) => ({ ...m, accountId: paid.accountId })), confident: parsed.confident };
+  return { drafts: parsed.movements.map((m) => ({ ...m, currency: DEFAULT_CURRENCY, accountId: paid.accountId })), confident: parsed.confident };
 }
 
-/** Resolves the category with the layers in priority order and saves the movements. */
+type Saved = Omit<CaptureResult, 'transcript'>;
+
+/** Resolves the category with the layers in priority order and saves the movements (or sets balances). */
 async function persist(
   db: SQLiteDatabase,
   listId: string,
   drafts: DraftMovement[],
   ctx: AiContext,
   source: TransactionSource,
-): Promise<{ created: CreatedMovement[]; warning?: string }> {
+): Promise<Saved> {
   const created: CreatedMovement[] = [];
-  let warning: string | undefined;
+  const balances: BalanceSet[] = [];
+  const warnings: string[] = [];
+  const warn = (message: string) => {
+    if (!warnings.includes(message)) warnings.push(message);
+  };
   const now = Date.now();
+  const accountOf = (id: string | null | undefined) => (id ? ctx.accounts.find((a) => a.id === id) ?? null : null);
+  const currencyOf = (id: string | null | undefined) => accountOf(id)?.currency ?? DEFAULT_CURRENCY;
+  const said = (d: DraftMovement) => `${formatMoney(d.amount, d.currency)}${d.currency === DEFAULT_CURRENCY ? '' : ` ${d.currency}`}`;
+  // Errors the user must hear (not enough money, a missing amount that arrived) become warnings.
+  const attempt = async (save: () => Promise<void>, fallback: string) => {
+    try {
+      await save();
+    } catch (error) {
+      warn(error instanceof InsufficientFundsError || error instanceof Error ? error.message : fallback);
+    }
+  };
+
   for (const d of drafts) {
+    if (d.kind === 'balance') {
+      const account = accountOf(d.accountId);
+      if (!account) {
+        warn(`Entendí que quieres cuadrar un saldo de ${said(d)}, pero no supe de qué cuenta. Dilo con el nombre, por ejemplo: "en Nu tengo 850 mil".`);
+        continue;
+      }
+      const currency = account.currency ?? DEFAULT_CURRENCY;
+      if (currency !== d.currency) {
+        warn(`${account.name} está en ${currency} y dijiste ${said(d)}. No convierto monedas: dilo en ${currency}.`);
+        continue;
+      }
+      await attempt(async () => {
+        await setAccountBalance(db, account.id, d.amount);
+        balances.push({ accountId: account.id, accountName: account.name, amount: d.amount, currency });
+      }, 'No se pudo cuadrar el saldo.');
+      continue;
+    }
+
+    // The money is in the currency of its account; a dictated amount is never converted.
+    const currency = currencyOf(d.accountId);
+    if (d.accountId && currency !== d.currency) {
+      warn(`"${d.title}": dijiste ${said(d)} pero ${accountOf(d.accountId)?.name} está en ${currency}. No convierto monedas.`);
+      continue;
+    }
+    if (!d.accountId && d.currency !== DEFAULT_CURRENCY) {
+      warn(`"${d.title}" es en ${d.currency}: di la cuenta en ${d.currency} (por ejemplo "en XTB") para guardarlo.`);
+      continue;
+    }
+
     if (d.kind === 'transfer') {
       // Saved only when both accounts are known; a transfer guessed as an expense would be worse than none.
       if (!d.accountId || !d.toAccountId || d.accountId === d.toAccountId) {
-        warning = TRANSFER_WITHOUT_ACCOUNTS;
+        warn(TRANSFER_WITHOUT_ACCOUNTS);
         continue;
       }
       const occurredAt = d.occurredAt ?? now;
-      try {
+      const { accountId, toAccountId } = d;
+      // For example between currencies, where the amount that arrived is needed.
+      await attempt(async () => {
         const id = await createTransaction(db, listId, {
           kind: 'transfer',
           amount: d.amount,
-          currency: DEFAULT_CURRENCY,
+          currency,
           category_id: null,
-          account_id: d.accountId,
-          to_account_id: d.toAccountId,
+          account_id: accountId,
+          to_account_id: toAccountId,
           title: d.title,
           tags: d.tags ?? [],
           occurred_at: occurredAt,
           source,
         });
-        created.push({ id, title: d.title, amount: d.amount, kind: 'transfer', categoryId: null, occurredAt });
-      } catch (error) {
-        // For example between currencies, where the amount that arrived is needed.
-        warning = error instanceof Error ? error.message : TRANSFER_WITHOUT_ACCOUNTS;
-      }
+        created.push({ id, title: d.title, amount: d.amount, currency, kind: 'transfer', categoryId: null, accountId, occurredAt });
+      }, TRANSFER_WITHOUT_ACCOUNTS);
       continue;
     }
     const kind: Kind = d.kind;
@@ -406,20 +488,29 @@ async function persist(
     if (!categoryId) categoryId = suggestLocally(d.title, kind, ctx.categories, ctx.rules, ctx.history)?.categoryId ?? null;
 
     const occurredAt = d.occurredAt ?? now;
-    const id = await createTransaction(db, listId, {
-      kind,
-      amount: d.amount,
-      currency: DEFAULT_CURRENCY,
-      category_id: categoryId,
-      account_id: d.accountId ?? null,
-      title: d.title,
-      tags: d.tags ?? [],
-      occurred_at: occurredAt,
-      source,
-    });
-    created.push({ id, title: d.title, amount: d.amount, kind, categoryId, occurredAt });
+    const accountId = d.accountId ?? null;
+    await attempt(async () => {
+      const id = await createTransaction(db, listId, {
+        kind,
+        amount: d.amount,
+        currency,
+        category_id: categoryId,
+        account_id: accountId,
+        title: d.title,
+        tags: d.tags ?? [],
+        occurred_at: occurredAt,
+        source,
+      });
+      created.push({ id, title: d.title, amount: d.amount, currency, kind, categoryId, accountId, occurredAt });
+    }, 'No se pudo guardar un movimiento.');
   }
-  return { created, warning };
+  return {
+    created,
+    balances,
+    // Only worth a reminder when there are accounts to choose from.
+    missingAccount: ctx.accounts.length > 0 ? created.filter((c) => c.kind !== 'transfer' && !c.accountId) : [],
+    warning: warnings.length > 0 ? warnings.join('\n') : undefined,
+  };
 }
 
 /** Typed phrase: local parser first, Gemini when the phrase is complex (and a key exists). */
@@ -452,9 +543,11 @@ export async function createFromText(db: SQLiteDatabase, listId: string, text: s
 }
 
 /** Nothing saved and a reason why: that reason is the error. Otherwise it travels as a warning. */
-function finishCapture(transcript: string, saved: { created: CreatedMovement[]; warning?: string }): CaptureResult {
-  if (saved.created.length === 0) throw new AiError(saved.warning ?? 'No se pudo guardar ningún movimiento.', 'format');
-  return { transcript, created: saved.created, warning: saved.warning };
+function finishCapture(transcript: string, saved: Saved): CaptureResult {
+  if (saved.created.length === 0 && saved.balances.length === 0) {
+    throw new AiError(saved.warning ?? 'No se pudo guardar ningún movimiento.', 'format');
+  }
+  return { transcript, ...saved };
 }
 
 /** Recorded audio: Gemini transcribes and extracts the movements in a single call. */

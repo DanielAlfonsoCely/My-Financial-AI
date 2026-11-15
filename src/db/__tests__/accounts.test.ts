@@ -62,6 +62,49 @@ async function setup() {
   return { db, bancos, efectivoGroup, davivienda, efectivo, tarjeta };
 }
 
+describe('saldo insuficiente', () => {
+  test('un gasto o una transferencia no deja una cuenta con plata en negativo, y no se guarda nada', async () => {
+    const { db, davivienda, efectivo } = await setup();
+    await expect(createTransaction(db, LIST, movement('expense', 150_000, { account_id: efectivo }))).rejects.toThrow(
+      'Saldo insuficiente en Billetera: tiene $100.000 y faltan $50.000.',
+    );
+    await expect(
+      saveTransaction(db, LIST, { input: movement('transfer', 2_500_000, { account_id: davivienda, to_account_id: efectivo }), repeat: 'once' }),
+    ).rejects.toThrow('Saldo insuficiente en Davivienda');
+    expect(await count(db, 'transactions')).toBe(0);
+    // Exactly what there is: it stays in zero.
+    await createTransaction(db, LIST, movement('expense', 100_000, { account_id: efectivo }));
+    expect(await balance(db, efectivo)).toBe(0);
+  });
+
+  test('editar un gasto para que pase el saldo tampoco se puede', async () => {
+    const { db, efectivo } = await setup();
+    const id = await createTransaction(db, LIST, movement('expense', 60_000, { account_id: efectivo }));
+    await expect(updateTransaction(db, id, movement('expense', 120_000, { account_id: efectivo }))).rejects.toThrow('Saldo insuficiente');
+    await updateTransaction(db, id, movement('expense', 100_000, { account_id: efectivo }));
+    expect(await balance(db, efectivo)).toBe(0);
+  });
+
+  test('la tarjeta de crédito sí puede subir su deuda, y una cuenta que ya estaba en negativo puede recibir plata', async () => {
+    const { db, efectivo, tarjeta } = await setup();
+    await createTransaction(db, LIST, movement('expense', 900_000, { account_id: tarjeta }));
+    expect(await balance(db, tarjeta)).toBe(1_200_000);
+    // Old data (test data allows it) left the wallet below zero.
+    await createTransaction(db, LIST, movement('expense', 150_000, { account_id: efectivo }), { allowOverdraft: true });
+    expect(await balance(db, efectivo)).toBe(-50_000);
+    await createTransaction(db, LIST, movement('income', 20_000, { account_id: efectivo }));
+    expect(await balance(db, efectivo)).toBe(-30_000);
+    await expect(createTransaction(db, LIST, movement('expense', 1_000, { account_id: efectivo }))).rejects.toThrow('Saldo insuficiente');
+  });
+
+  test('cuadrar saldo no acepta negativos salvo en una tarjeta', async () => {
+    const { db, davivienda, tarjeta } = await setup();
+    await expect(setAccountBalance(db, davivienda, -1)).rejects.toThrow('negativo');
+    await setAccountBalance(db, tarjeta, 0);
+    expect(await balance(db, tarjeta)).toBe(0);
+  });
+});
+
 describe('saldos', () => {
   test('gasto baja, ingreso sube', async () => {
     const { db, davivienda } = await setup();
@@ -85,9 +128,10 @@ describe('saldos', () => {
     const id = await createTransaction(db, LIST, movement('transfer', 80_000, { account_id: davivienda, to_account_id: efectivo }));
     await updateTransaction(db, id, movement('transfer', 200_000, { account_id: davivienda, to_account_id: efectivo }));
     expect([await balance(db, davivienda), await balance(db, efectivo)]).toEqual([1_800_000, 300_000]);
-    // Reversing the direction.
-    await updateTransaction(db, id, movement('transfer', 200_000, { account_id: efectivo, to_account_id: davivienda }));
-    expect([await balance(db, davivienda), await balance(db, efectivo)]).toEqual([2_200_000, -100_000]);
+    // Reversing the direction: the wallet only has 100.000, so 200.000 can't leave it.
+    await expect(updateTransaction(db, id, movement('transfer', 200_000, { account_id: efectivo, to_account_id: davivienda }))).rejects.toThrow('Saldo insuficiente en Billetera');
+    await updateTransaction(db, id, movement('transfer', 50_000, { account_id: efectivo, to_account_id: davivienda }));
+    expect([await balance(db, davivienda), await balance(db, efectivo)]).toEqual([2_050_000, 50_000]);
     await deleteTransaction(db, id);
     expect([await balance(db, davivienda), await balance(db, efectivo)]).toEqual([2_000_000, 100_000]);
   });
@@ -107,11 +151,11 @@ describe('saldos', () => {
     const { db, davivienda } = await setup();
     const xtb = await createAccount(db, account('XTB', { type: 'broker', currency: 'USD', group_id: null }));
     await expect(
-      createTransaction(db, LIST, movement('transfer', 4_100_000, { account_id: davivienda, to_account_id: xtb })),
+      createTransaction(db, LIST, movement('transfer', 1_650_000, { account_id: davivienda, to_account_id: xtb })),
     ).rejects.toThrow('cuánto llegó');
-    await createTransaction(db, LIST, movement('transfer', 4_100_000, { account_id: davivienda, to_account_id: xtb, to_amount: 100_000 }));
-    expect(await balance(db, davivienda)).toBe(2_000_000 - 4_100_000);
-    expect(await balance(db, xtb)).toBe(100_000); // US$1.000,00 in cents
+    await createTransaction(db, LIST, movement('transfer', 1_650_000, { account_id: davivienda, to_account_id: xtb, to_amount: 50_000 }));
+    expect(await balance(db, davivienda)).toBe(2_000_000 - 1_650_000);
+    expect(await balance(db, xtb)).toBe(50_000); // US$500,00 in cents
   });
 
   test('entre cuentas de la misma moneda no se guarda to_amount', async () => {
