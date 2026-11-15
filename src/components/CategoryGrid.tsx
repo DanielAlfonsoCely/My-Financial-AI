@@ -25,7 +25,7 @@ const SIDE = 20;
 
 /** "Elige tus categorías" grid: big rounded tiles, emoji in the middle, name below, dashed "+" at the end. */
 export function CategoryGrid({ items, onPress, onAdd }: Props) {
-  const { colors } = useTheme();
+  const { colors, pastel } = useTheme();
   const styles = useStyles();
   const { width } = useWindowDimensions();
   const tile = Math.floor((width - SIDE * 2 - GAP * (COLUMNS - 1)) / COLUMNS);
@@ -41,7 +41,7 @@ export function CategoryGrid({ items, onPress, onAdd }: Props) {
           accessibilityState={{ selected: item.selected }}
           accessibilityLabel={item.name}
         >
-          <View style={[styles.tile, { width: tile, height: tile, backgroundColor: item.selected ? item.color : colors.chip }]}>
+          <View style={[styles.tile, { width: tile, height: tile, backgroundColor: item.selected ? pastel(item.color) : colors.chip }]}>
             <AppText size={30} style={!item.selected && styles.idleEmoji}>
               {item.emoji}
             </AppText>

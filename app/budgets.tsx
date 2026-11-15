@@ -34,7 +34,7 @@ const RECENT_MS = 90 * 86_400_000;
  * System notifications come with phase 3.
  */
 export default function BudgetsScreen() {
-  const { colors } = useTheme();
+  const { colors, pastel } = useTheme();
   const styles = useStyles();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
@@ -79,7 +79,7 @@ export default function BudgetsScreen() {
         onPress={() => router.push({ pathname: '/budget', params: { categoryId: c.id } })}
         style={({ pressed }) => [styles.row, pressed && styles.pressed]}
       >
-        <View style={[styles.square, { backgroundColor: c.color }]}>
+        <View style={[styles.square, { backgroundColor: pastel(c.color) }]}>
           <AppText size={20}>{c.emoji}</AppText>
         </View>
         <View style={styles.texts}>

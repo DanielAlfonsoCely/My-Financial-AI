@@ -36,7 +36,7 @@ type Params = { id?: string; kind?: string; listId?: string };
  */
 export default function CategoryScreen() {
   const styles = useStyles();
-  const { colors, accent } = useTheme();
+  const { colors, accent, pastel } = useTheme();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardInset();
@@ -139,7 +139,7 @@ export default function CategoryScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-        <View style={[styles.tile, { backgroundColor: color }]}>
+        <View style={[styles.tile, { backgroundColor: pastel(color) }]}>
           <ScrollView
             ref={pager}
             horizontal
@@ -197,7 +197,7 @@ export default function CategoryScreen() {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.colors}>
           {categoryPalette.map((c) => (
             <Pressable key={c} onPress={() => setColor(c)} style={[styles.colorRing, c === color && styles.colorRingActive]} accessibilityLabel={`Color ${c}`}>
-              <View style={[styles.colorDot, { backgroundColor: c }]} />
+              <View style={[styles.colorDot, { backgroundColor: pastel(c) }]} />
             </Pressable>
           ))}
         </ScrollView>

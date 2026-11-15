@@ -21,6 +21,8 @@ export interface Palette {
   backdrop: string;
   /** "Tinta": text and icons on top of the pastel app color or a category pastel. Same in both themes. */
   ink: string;
+  /** Secondary text on top of a pastel (a percentage under an amount). */
+  inkMuted: string;
   /** What sits on top of `text` used as a background (a dark pill in light mode, a light one in dark mode). */
   onText: string;
 }
@@ -43,27 +45,59 @@ export const lightColors: Palette = {
   danger: '#C2395A',
   backdrop: 'rgba(29,27,38,0.32)',
   ink: INK,
+  inkMuted: 'rgba(29,27,38,0.62)',
   onText: '#FFFFFF',
 };
 
+// Dark theme, following the usual dark-mode practice (Material's dark theme, Apple's HIG):
+// - Background a very dark gray with a hint of the app's violet, never pure black.
+// - Text never pure white: high emphasis ≈ 87 % white, medium ≈ 60 %, faint ≈ 38 %, so letters don't glare
+//   or "bleed" (halation), while keeping WCAG AA contrast on the background and the cards.
+// - Expense and income less saturated and a bit lighter than in light mode, so they don't vibrate on dark.
+// - Category pastels and the app color dimmed a little (dimForDark) so big bars don't glow; text on them is `ink`.
+const DARK_BACKGROUND = '#131218';
+
 export const darkColors: Palette = {
-  background: '#131218',
-  surface: '#1D1B24',
-  text: '#EEECF4',
-  textMuted: '#A9A5B9',
-  textFaint: '#6A6679',
-  border: '#2D2A37',
-  chip: '#282532',
+  background: DARK_BACKGROUND,
+  surface: '#1C1A22',
+  text: '#E1DEE8',
+  textMuted: '#9F9BAE',
+  textFaint: '#67637A',
+  border: '#2B2834',
+  chip: '#26232E',
   handle: '#3A3646',
-  expense: '#F0819A',
-  expenseSoft: '#4A2432',
-  income: '#5DCBA8',
-  incomeSoft: '#1C3A31',
-  danger: '#F0819A',
+  expense: '#E08C9E',
+  expenseSoft: '#3F2430',
+  income: '#6BBFA2',
+  incomeSoft: '#1B342D',
+  danger: '#E08C9E',
   backdrop: 'rgba(0,0,0,0.6)',
   ink: INK,
-  onText: '#131218',
+  inkMuted: 'rgba(29,27,38,0.62)',
+  onText: DARK_BACKGROUND,
 };
+
+function mixHex(color: string, toward: string, amount: number): string {
+  const parse = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const a = parse(color);
+  const b = parse(toward);
+  if (color.length !== 7 || a.some(Number.isNaN)) return color;
+  return `#${a.map((v, i) => Math.round(v + (b[i] - v) * amount).toString(16).padStart(2, '0')).join('').toUpperCase()}`;
+}
+
+/** How much a pastel moves toward the dark background in dark mode: still a pastel, but it doesn't glow. */
+const DARK_DIM = 0.16;
+const dimmed = new Map<string, string>();
+
+/** A category or app pastel as painted in dark mode (same hue, a bit less light). Unknown formats pass through. */
+export function dimForDark(color: string): string {
+  let out = dimmed.get(color);
+  if (out === undefined) {
+    out = mixHex(color, DARK_BACKGROUND, DARK_DIM);
+    dimmed.set(color, out);
+  }
+  return out;
+}
 
 export type ThemeName = 'system' | 'light' | 'dark';
 export type Scheme = 'light' | 'dark';
@@ -75,7 +109,7 @@ export function isThemeName(value: unknown): value is ThemeName {
 export type AccentName = 'lila' | 'azul';
 
 export interface Accent {
-  /** Buttons, the mic, what is selected. Always with `ink` text on top. Same pastel in both themes. */
+  /** Buttons, the mic, what is selected. Always with `ink` text on top. Dimmed a little in dark mode. */
   accent: string;
   /** Soft backgrounds (chips, tags). */
   accentSoft: string;
@@ -89,8 +123,8 @@ export const accents: Record<Scheme, Record<AccentName, Accent>> = {
     azul: { accent: '#B8D3FA', accentSoft: '#E5EFFE', accentDeep: '#2B5BAA' },
   },
   dark: {
-    lila: { accent: '#CFC0F8', accentSoft: '#2F2950', accentDeep: '#CBBDFB' },
-    azul: { accent: '#B8D3FA', accentSoft: '#1F2F4A', accentDeep: '#AECBF8' },
+    lila: { accent: dimForDark('#CFC0F8'), accentSoft: '#2C2747', accentDeep: '#BDB1E6' },
+    azul: { accent: dimForDark('#B8D3FA'), accentSoft: '#1E2C43', accentDeep: '#A6BFE6' },
   },
 };
 

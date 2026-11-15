@@ -10,6 +10,7 @@ import {
   accents,
   darkColors,
   DEFAULT_ACCENT,
+  dimForDark,
   isAccentName,
   isThemeName,
   lightColors,
@@ -30,11 +31,16 @@ export interface Theme extends Accent {
   theme: ThemeName;
   /** The app color chosen (lila / azul). */
   name: AccentName;
+  /** A category/account pastel as it must be painted now (a little dimmer in dark mode). Text on it: `ink`. */
+  pastel: (color: string) => string;
 }
+
+const same = (color: string) => color;
 
 function buildTheme(theme: ThemeName, system: Scheme, name: AccentName): Theme {
   const scheme = theme === 'system' ? system : theme;
-  return { colors: scheme === 'dark' ? darkColors : lightColors, scheme, theme, name, ...accents[scheme][name] };
+  const dark = scheme === 'dark';
+  return { colors: dark ? darkColors : lightColors, scheme, theme, name, pastel: dark ? dimForDark : same, ...accents[scheme][name] };
 }
 
 const ThemeContext = createContext<Theme | null>(null);

@@ -18,7 +18,7 @@ const VISIBLE_TAGS = 2;
 
 /** v2 row: emoji bubble, gray category, bold title, tags below and the amount as plain text. */
 export function TransactionRow({ transaction: t, onPress }: Props) {
-  const { colors } = useTheme();
+  const { colors, pastel } = useTheme();
   const styles = useStyles();
   const isIncome = t.kind === 'income';
   const isTransfer = t.kind === 'transfer';
@@ -32,7 +32,7 @@ export function TransactionRow({ transaction: t, onPress }: Props) {
 
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.pressed]} accessibilityRole="button">
-      <View style={[styles.bubble, { backgroundColor: isTransfer ? colors.chip : t.category_color ?? colors.chip }]}>
+      <View style={[styles.bubble, { backgroundColor: isTransfer ? colors.chip : t.category_color ? pastel(t.category_color) : colors.chip }]}>
         {isTransfer ? <Feather name="repeat" size={20} color={colors.text} /> : <AppText size={22}>{t.category_emoji ?? '❔'}</AppText>}
         {t.recurring_id && (
           <View style={styles.badge}>

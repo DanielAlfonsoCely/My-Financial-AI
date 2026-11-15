@@ -55,7 +55,7 @@ function isAccountType(value: string | undefined): value is AccountType {
  */
 export default function AccountScreen() {
   const styles = useStyles();
-  const { colors, accent } = useTheme();
+  const { colors, accent, pastel } = useTheme();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardInset();
@@ -191,7 +191,7 @@ export default function AccountScreen() {
 
       <ScrollView contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 110 }]} keyboardShouldPersistTaps="handled">
         <View style={styles.nameRow}>
-          <View style={[styles.tile, { backgroundColor: color }]}>
+          <View style={[styles.tile, { backgroundColor: pastel(color) }]}>
             <TextInput
               value={emoji}
               onChangeText={(text) => setEmoji([...text].slice(-2).join(''))}
@@ -372,7 +372,7 @@ export default function AccountScreen() {
         </AppText>
         <View style={styles.chips}>
           {categoryPalette.map((c) => (
-            <Pressable key={c} onPress={() => setColor(c)} style={[styles.swatch, { backgroundColor: c }, c === color && styles.swatchActive]} accessibilityLabel={`Color ${c}`} />
+            <Pressable key={c} onPress={() => setColor(c)} style={[styles.swatch, { backgroundColor: pastel(c) }, c === color && styles.swatchActive]} accessibilityLabel={`Color ${c}`} />
           ))}
         </View>
 

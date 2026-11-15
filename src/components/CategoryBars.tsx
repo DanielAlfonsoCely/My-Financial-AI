@@ -39,7 +39,7 @@ function heightFor(value: number, max: number): number {
  * past the outline and the outline is drawn inside the fill, in red.
  */
 export function CategoryBars({ items, selectedId, onSelect, onLongPress }: Props) {
-  const { colors } = useTheme();
+  const { colors, pastel } = useTheme();
   const styles = useStyles();
   const max = Math.max(...items.map((i) => Math.max(i.total, i.budget ?? 0)), 1);
   const hasSelection = selectedId !== undefined;
@@ -59,11 +59,11 @@ export function CategoryBars({ items, selectedId, onSelect, onLongPress }: Props
         const label = (
           <View style={[styles.label, inline && styles.labelInline]}>
             <AppText size={inline ? 16 : 24}>{item.emoji}</AppText>
-            <AppText weight="bold" size={inline ? 14 : 15}>
+            <AppText weight="bold" size={inline ? 14 : 15} color={item.total === 0 ? colors.text : colors.ink}>
               {formatCompact(item.total)}
             </AppText>
             {percent !== null && (
-              <AppText weight="semibold" size={12} color={colors.textMuted}>
+              <AppText weight="semibold" size={12} color={item.total === 0 ? colors.textMuted : colors.inkMuted}>
                 {percent}%
               </AppText>
             )}
@@ -87,7 +87,7 @@ export function CategoryBars({ items, selectedId, onSelect, onLongPress }: Props
             <View
               style={[
                 styles.fill,
-                { height: Math.max(fill, percent !== null ? MIN_HEIGHT : 0), backgroundColor: item.total === 0 ? colors.chip : item.color },
+                { height: Math.max(fill, percent !== null ? MIN_HEIGHT : 0), backgroundColor: item.total === 0 ? colors.chip : pastel(item.color) },
               ]}
             >
               {over && <View style={[styles.outline, styles.outlineOver, { height: outline }]} />}

@@ -8,7 +8,7 @@ Actualizar al cerrar cada tarea: qué se hizo, en qué rama/PR y qué quedó pen
 |---|---|---|---|
 | B | Auditoría (15 puntos de `plan.md` B), migración v3, tests, lint y CI | ✅ Hecho, falta probar en el A34 | en `main` (PR #3) |
 | C | Cuentas reales con grupos, vista general/agrupada, activos/pasivos, transferencias (migración v4) | ✅ Hecho, falta probar en el A34 | en `main` (PR #4) |
-| A | Identidad (solo piel): acento lila/azul, Figtree + Bricolage, sin componentes nativos, sin hora en movimientos, Apariencia | ✅ Hecho (con tema oscuro) salvo logo y nombre (esperan a Daniel); falta probar en el A34 | `bloque-a-identidad` (sale de `bloque-d-inversiones`, sin subir) |
+| A | Identidad (solo piel): acento lila/azul, Figtree + Bricolage, sin componentes nativos, sin hora en movimientos, Apariencia | ✅ Hecho (con tema oscuro) salvo logo y nombre (esperan a Daniel); falta probar en el A34 | `bloque-a-identidad` (sale de `bloque-d-inversiones`, subida, sin PR) |
 | D | Inversiones: operaciones, precios gratis, gráfico (migración v5) | ✅ Hecho salvo el importador de XTB (falta el reporte real); falta probar en el A34 | `bloque-d-inversiones` (subida, sin PR) |
 | E | Botón de datos de prueba (solo `__DEV__`) | ✅ Con cuentas e inversiones | `bloque-d-inversiones` |
 
@@ -32,6 +32,8 @@ Actualizar al cerrar cada tarea: qué se hizo, en qué rama/PR y qué quedó pen
   - **Tema oscuro:** Apariencia → Oscuro, y luego Sistema cambiando el modo del celular con la app abierta.
     Recorrer inicio, panel de cuentas, hoja de movimiento, calendario, voz, chat, Configuración, inversiones y la
     bienvenida: que nada quede blanco ni con texto ilegible. El bloqueo con PIN sigue al celular, no a Apariencia.
+    Las cifras dentro de las barras (inicio y cuentas) deben verse oscuras sobre el pastel, y el texto no debe
+    "brillar".
 - **Mandar un reporte real exportado de XTB** (xStation → Historial de cuenta → Exportar) para escribir el
   importador: es lo único que falta del bloque D.
 - **Bloque D en el A34** (exportar un respaldo JSON antes):
@@ -61,6 +63,18 @@ Actualizar al cerrar cada tarea: qué se hizo, en qué rama/PR y qué quedó pen
   - "Borrar datos de prueba" y confirmar que todo vuelve a como estaba.
 
 ## Bitácora
+
+### 2026-11-14 · Ajustes del tema oscuro, rama `bloque-a-identidad`
+
+- Daniel: en oscuro no se leían las cifras de las gráficas y la letra clara "brillaba mucho".
+- Cifras y % dentro de las barras de categorías y de cuentas: ahora en `ink` / `inkMuted` (antes `text`, que en
+  oscuro es claro y desaparecía sobre el pastel).
+- Paleta oscura con las prácticas usuales (Material dark theme, Apple HIG): texto principal ≈ 87 % de blanco
+  (`#E1DEE8`), secundario ≈ 60 %, nunca blanco puro, para evitar el halo; gasto e ingreso menos saturados.
+- Pasteles de categorías y cuentas, y el color de la app, un 16 % más apagados en oscuro (`dimForDark`, expuesto como
+  `useTheme().pastel(color)`): mismo tono, menos brillo. En la BD se sigue guardando el pastel original.
+- Test nuevo `src/lib/__tests__/theme.test.ts`: contraste WCAG del texto oscuro (≥ 7 principal, ≥ 4,5 secundario,
+  gasto e ingreso) y de `ink` sobre cada pastel en los dos temas.
 
 ### 2026-11-14 · Tema oscuro, rama `bloque-a-identidad`
 

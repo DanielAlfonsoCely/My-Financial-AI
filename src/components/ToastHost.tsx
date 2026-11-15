@@ -12,7 +12,7 @@ const VISIBLE_MS = 2600;
 
 /** Renders the toasts sent with showToast(). Mounted once in the root layout, above every screen. */
 export function ToastHost() {
-  const { colors } = useTheme();
+  const { colors, pastel } = useTheme();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const [toast, setToast] = useState<ToastMessage | null>(null);
@@ -50,7 +50,7 @@ export function ToastHost() {
         {top ? (
           <>
             {toast.emoji && (
-              <View style={[styles.emojiBubble, toast.color ? { backgroundColor: toast.color } : null]}>
+              <View style={[styles.emojiBubble, toast.color ? { backgroundColor: pastel(toast.color) } : null]}>
                 <AppText size={16}>{toast.emoji}</AppText>
               </View>
             )}
