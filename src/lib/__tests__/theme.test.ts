@@ -1,4 +1,4 @@
-import { accents, categoryPalette, darkColors, dimForDark, lightColors } from '../../theme';
+import { accents, categoryPalette, categoryTone, darkColors, lightColors } from '../../theme';
 
 /** WCAG relative luminance and contrast ratio, for solid #RRGGBB colors. */
 function luminance(hex: string): number {
@@ -14,29 +14,58 @@ function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-describe('dark theme', () => {
-  it('dims a pastel without changing unknown formats', () => {
-    expect(dimForDark('#E4EFC7')).not.toBe('#E4EFC7');
-    expect(luminance(dimForDark('#E4EFC7'))).toBeLessThan(luminance('#E4EFC7'));
-    expect(dimForDark('rgba(0,0,0,0.5)')).toBe('rgba(0,0,0,0.5)');
+const darkLayers = [darkColors.background, darkColors.sheet, darkColors.surface, darkColors.elevated];
+
+describe('dark theme (Material dark theme, Material 3 roles, Apple HIG)', () => {
+  it('uses a background dark enough for white text (≥ 15.8:1) and never pure black or white', () => {
+    expect(contrast('#FFFFFF', darkColors.background)).toBeGreaterThanOrEqual(15.8);
+    expect(darkColors.background).not.toBe('#000000');
+    expect(darkColors.text).not.toBe('#FFFFFF');
   });
 
-  it('keeps text off pure white and still readable', () => {
-    expect(darkColors.text).not.toBe('#FFFFFF');
-    for (const bg of [darkColors.background, darkColors.surface]) {
+  it('gets lighter as layers go up', () => {
+    const lum = darkLayers.map(luminance);
+    for (let i = 1; i < lum.length; i++) expect(lum[i]).toBeGreaterThan(lum[i - 1]);
+  });
+
+  it('keeps text readable on every layer', () => {
+    for (const bg of darkLayers) {
       expect(contrast(darkColors.text, bg)).toBeGreaterThanOrEqual(7);
       expect(contrast(darkColors.textMuted, bg)).toBeGreaterThanOrEqual(4.5);
       expect(contrast(darkColors.expense, bg)).toBeGreaterThanOrEqual(4.5);
       expect(contrast(darkColors.income, bg)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(accents.dark.lila.accentDeep, bg)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(accents.dark.azul.accentDeep, bg)).toBeGreaterThanOrEqual(4.5);
     }
   });
 
-  it('keeps ink readable on every dimmed pastel and app color', () => {
-    const fills = [...categoryPalette.map(dimForDark), accents.dark.lila.accent, accents.dark.azul.accent];
-    for (const fill of fills) expect(contrast(darkColors.ink, fill)).toBeGreaterThanOrEqual(7);
+  it('paints categories as deep fills with readable pastel text', () => {
+    for (const color of categoryPalette) {
+      const t = categoryTone(color, 'dark');
+      expect(luminance(t.fill)).toBeLessThan(0.08);
+      expect(contrast(t.on, t.fill)).toBeGreaterThanOrEqual(7);
+      expect(contrast(t.onMuted, t.fill)).toBeGreaterThanOrEqual(4.5);
+    }
   });
 
-  it('keeps ink readable on the light pastels too', () => {
-    for (const fill of categoryPalette) expect(contrast(lightColors.ink, fill)).toBeGreaterThanOrEqual(7);
+  it('keeps ink readable on the app color', () => {
+    for (const name of ['lila', 'azul'] as const) {
+      expect(contrast(darkColors.ink, accents.dark[name].accent)).toBeGreaterThanOrEqual(7);
+    }
+  });
+
+  it('leaves unknown formats with the light look', () => {
+    expect(categoryTone('rgba(0,0,0,0.5)', 'dark').fill).toBe('rgba(0,0,0,0.5)');
+  });
+});
+
+describe('light theme', () => {
+  it('paints categories as the pastel with ink on top', () => {
+    for (const color of categoryPalette) {
+      const t = categoryTone(color, 'light');
+      expect(t.fill).toBe(color);
+      expect(contrast(t.on, color)).toBeGreaterThanOrEqual(7);
+    }
+    expect(lightColors.ink).toBe(categoryTone(categoryPalette[0], 'light').on);
   });
 });

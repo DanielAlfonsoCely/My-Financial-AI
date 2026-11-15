@@ -79,7 +79,7 @@ const useStyles = makeStyles((colors) => ({
     left: 8,
     right: 8,
     bottom: 8,
-    backgroundColor: colors.background,
+    backgroundColor: colors.sheet,
     borderRadius: 32,
     paddingTop: 8,
     overflow: 'hidden',

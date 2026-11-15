@@ -6,11 +6,12 @@ import { getSetting } from '../db/repo';
 import { onDataChanged } from '../lib/events';
 import {
   type Accent,
+  categoryTone,
+  type CategoryTone,
   type AccentName,
   accents,
   darkColors,
   DEFAULT_ACCENT,
-  dimForDark,
   isAccentName,
   isThemeName,
   lightColors,
@@ -31,16 +32,17 @@ export interface Theme extends Accent {
   theme: ThemeName;
   /** The app color chosen (lila / azul). */
   name: AccentName;
-  /** A category/account pastel as it must be painted now (a little dimmer in dark mode). Text on it: `ink`. */
-  pastel: (color: string) => string;
+  /** How a category/account color is painted now: the fill plus the text colors that go on it. */
+  tone: (color: string) => CategoryTone;
 }
 
-const same = (color: string) => color;
+const lightTone = (color: string) => categoryTone(color, 'light');
+const darkTone = (color: string) => categoryTone(color, 'dark');
 
 function buildTheme(theme: ThemeName, system: Scheme, name: AccentName): Theme {
   const scheme = theme === 'system' ? system : theme;
   const dark = scheme === 'dark';
-  return { colors: dark ? darkColors : lightColors, scheme, theme, name, pastel: dark ? dimForDark : same, ...accents[scheme][name] };
+  return { colors: dark ? darkColors : lightColors, scheme, theme, name, tone: dark ? darkTone : lightTone, ...accents[scheme][name] };
 }
 
 const ThemeContext = createContext<Theme | null>(null);

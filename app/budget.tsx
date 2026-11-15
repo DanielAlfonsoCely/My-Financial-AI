@@ -22,7 +22,7 @@ import { makeStyles, useTheme } from '../src/components/ThemeProvider';
  */
 export default function BudgetScreen() {
   const styles = useStyles();
-  const { colors, accent, pastel } = useTheme();
+  const { colors, accent, tone } = useTheme();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardInset();
@@ -71,7 +71,7 @@ export default function BudgetScreen() {
         <AppText weight="bold" size={17}>
           {category?.name ?? ''}
         </AppText>
-        <View style={[styles.tile, { backgroundColor: pastel(color) }]}>
+        <View style={[styles.tile, { backgroundColor: tone(color).fill }]}>
           <AppText size={40}>{category?.emoji ?? ''}</AppText>
         </View>
 
@@ -81,7 +81,7 @@ export default function BudgetScreen() {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.colors}>
           {categoryPalette.map((c) => (
             <Pressable key={c} onPress={() => setColor(c)} style={[styles.ring, c === color && styles.ringActive]}>
-              <View style={[styles.dot, { backgroundColor: pastel(c) }]} />
+              <View style={[styles.dot, { backgroundColor: tone(c).fill }]} />
             </Pressable>
           ))}
         </ScrollView>

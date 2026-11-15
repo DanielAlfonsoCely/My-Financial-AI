@@ -3,10 +3,17 @@
 // (src/components/ThemeProvider.tsx). Never put a color from here in a module-level StyleSheet.
 
 export interface Palette {
+  /** The screen (Material 0 dp, Apple "base"). */
   background: string;
+  /** Bottom sheets: a step above the screen in dark mode (Apple "elevated"); same as the screen in light. */
+  sheet: string;
+  /** Cards and rows (Material 1 dp). */
   surface: string;
-  /** Main text. White-ish in dark mode: never use it on top of a pastel (use `ink`). */
+  /** Things floating above everything: menus, toasts (Material 8 dp). */
+  elevated: string;
+  /** Main text (Material "high emphasis"). Light in dark mode: never use it on top of a pastel. */
   text: string;
+  /** Secondary text (Material "medium emphasis"). */
   textMuted: string;
   /** Only for disabled or decorative things, never for text that has to be read. */
   textFaint: string;
@@ -19,9 +26,9 @@ export interface Palette {
   incomeSoft: string;
   danger: string;
   backdrop: string;
-  /** "Tinta": text and icons on top of the pastel app color or a category pastel. Same in both themes. */
+  /** "Tinta": text and icons on top of the pastel app color. Same in both themes. */
   ink: string;
-  /** Secondary text on top of a pastel (a percentage under an amount). */
+  /** Secondary text on top of the app color. */
   inkMuted: string;
   /** What sits on top of `text` used as a background (a dark pill in light mode, a light one in dark mode). */
   onText: string;
@@ -31,7 +38,9 @@ const INK = '#1D1B26';
 
 export const lightColors: Palette = {
   background: '#F7F6FA',
+  sheet: '#F7F6FA',
   surface: '#FFFFFF',
+  elevated: '#FFFFFF',
   text: INK,
   textMuted: '#625E73',
   textFaint: '#A29EB3',
@@ -49,54 +58,94 @@ export const lightColors: Palette = {
   onText: '#FFFFFF',
 };
 
-// Dark theme, following the usual dark-mode practice (Material's dark theme, Apple's HIG):
-// - Background a very dark gray with a hint of the app's violet, never pure black.
-// - Text never pure white: high emphasis ≈ 87 % white, medium ≈ 60 %, faint ≈ 38 %, so letters don't glare
-//   or "bleed" (halation), while keeping WCAG AA contrast on the background and the cards.
-// - Expense and income less saturated and a bit lighter than in light mode, so they don't vibrate on dark.
-// - Category pastels and the app color dimmed a little (dimForDark) so big bars don't glow; text on them is `ink`.
+// Dark theme, built from the official guidance (Material Design "Dark theme", Material 3 color roles, Apple HIG
+// "Dark Mode"); docs/estado.md has the summary and the sources.
+// - Background: dark gray with a hint of the app's violet, not black (Material recommends #121212; white text on
+//   it must reach 15.8:1). Higher layers are lighter, not only shadowed: sheet +3 % white, cards +5 % (1 dp),
+//   menus and toasts +12 % (8 dp). Apple: sheets and popovers use the brighter "elevated" background.
+// - Text is never pure white: 87 % white for main text, 60 % for secondary, 38 % for disabled (Material).
+// - Expense and income: the light colors lightened with a 40 % white overlay, the way Material derives its dark
+//   error color (#B00020 -> #CF6679). Desaturated, so they don't vibrate on dark.
+// - App color: the pastel itself (Material 3 primary is tone 80 in dark) with dark ink on it, on small things only.
+// - Categories: big light areas glare ("don't use bright colors for large surfaces"). In dark mode each category is
+//   a deep container of its own hue with its pastel as the text color, like Material 3 containers (tone ~30 fill,
+//   tone ~90 text). See categoryTone().
 const DARK_BACKGROUND = '#131218';
 
 export const darkColors: Palette = {
   background: DARK_BACKGROUND,
-  surface: '#1C1A22',
+  sheet: '#1A191F',
+  surface: '#1F1D25',
+  elevated: '#2E2C35',
   text: '#E1DEE8',
-  textMuted: '#9F9BAE',
-  textFaint: '#67637A',
-  border: '#2B2834',
-  chip: '#26232E',
-  handle: '#3A3646',
-  expense: '#E08C9E',
+  textMuted: '#A19DAD',
+  textFaint: '#6C6977',
+  border: 'rgba(255,255,255,0.12)',
+  chip: 'rgba(255,255,255,0.08)',
+  handle: 'rgba(255,255,255,0.24)',
+  expense: '#DA889C',
   expenseSoft: '#3F2430',
-  income: '#6BBFA2',
+  income: '#79B2A4',
   incomeSoft: '#1B342D',
-  danger: '#E08C9E',
+  danger: '#DA889C',
   backdrop: 'rgba(0,0,0,0.6)',
   ink: INK,
   inkMuted: 'rgba(29,27,38,0.62)',
   onText: DARK_BACKGROUND,
 };
 
-function mixHex(color: string, toward: string, amount: number): string {
-  const parse = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-  const a = parse(color);
-  const b = parse(toward);
-  if (color.length !== 7 || a.some(Number.isNaN)) return color;
-  return `#${a.map((v, i) => Math.round(v + (b[i] - v) * amount).toString(16).padStart(2, '0')).join('').toUpperCase()}`;
+/** How a category (or account) color is painted: the fill, and the text on it. */
+export interface CategoryTone {
+  fill: string;
+  on: string;
+  onMuted: string;
 }
 
-/** How much a pastel moves toward the dark background in dark mode: still a pastel, but it doesn't glow. */
-const DARK_DIM = 0.16;
-const dimmed = new Map<string, string>();
+function hexToHsl(hex: string): [number, number, number] | null {
+  if (!/^#[0-9a-fA-F]{6}$/.test(hex)) return null;
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  const d = max - min;
+  if (d === 0) return [0, 0, l];
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [(h * 60 + 360) % 360, s, l];
+}
 
-/** A category or app pastel as painted in dark mode (same hue, a bit less light). Unknown formats pass through. */
-export function dimForDark(color: string): string {
-  let out = dimmed.get(color);
-  if (out === undefined) {
-    out = mixHex(color, DARK_BACKGROUND, DARK_DIM);
-    dimmed.set(color, out);
+function hslToHex(h: number, s: number, l: number): string {
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = l - c / 2;
+  const [r, g, b] =
+    h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return `#${[r, g, b].map((v) => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('').toUpperCase()}`;
+}
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+const darkTones = new Map<string, CategoryTone>();
+
+/**
+ * A category pastel as painted in each theme. Light: the pastel with ink on top. Dark: a deep, calm fill of the
+ * same hue with the pastel as text, so the bars don't light up the screen. Unknown formats keep the light look.
+ */
+export function categoryTone(color: string, scheme: Scheme): CategoryTone {
+  const light = { fill: color, on: INK, onMuted: lightColors.inkMuted };
+  if (scheme === 'light') return light;
+  let tone = darkTones.get(color);
+  if (!tone) {
+    const hsl = hexToHsl(color);
+    if (!hsl) return light;
+    const [h, s] = hsl;
+    tone = {
+      fill: hslToHex(h, clamp(s * 0.42, 0.12, 0.32), 0.25),
+      on: hslToHex(h, clamp(s, 0.25, 0.75), 0.86),
+      onMuted: hslToHex(h, clamp(s * 0.5, 0.12, 0.4), 0.72),
+    };
+    darkTones.set(color, tone);
   }
-  return out;
+  return tone;
 }
 
 export type ThemeName = 'system' | 'light' | 'dark';
@@ -109,7 +158,7 @@ export function isThemeName(value: unknown): value is ThemeName {
 export type AccentName = 'lila' | 'azul';
 
 export interface Accent {
-  /** Buttons, the mic, what is selected. Always with `ink` text on top. Dimmed a little in dark mode. */
+  /** Buttons, the mic, what is selected. Always with `ink` text on top. Same pastel in both themes. */
   accent: string;
   /** Soft backgrounds (chips, tags). */
   accentSoft: string;
@@ -123,8 +172,9 @@ export const accents: Record<Scheme, Record<AccentName, Accent>> = {
     azul: { accent: '#B8D3FA', accentSoft: '#E5EFFE', accentDeep: '#2B5BAA' },
   },
   dark: {
-    lila: { accent: dimForDark('#CFC0F8'), accentSoft: '#2C2747', accentDeep: '#BDB1E6' },
-    azul: { accent: dimForDark('#B8D3FA'), accentSoft: '#1E2C43', accentDeep: '#A6BFE6' },
+    // Material 3 in dark: primary = tone 80 for fills and text, container = tone 25-30 for soft backgrounds.
+    lila: { accent: '#CFC0F8', accentSoft: '#2C2747', accentDeep: '#CFC0F8' },
+    azul: { accent: '#B8D3FA', accentSoft: '#1E2C43', accentDeep: '#B8D3FA' },
   },
 };
 

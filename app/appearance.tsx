@@ -112,7 +112,7 @@ export default function AppearanceScreen() {
         <View style={styles.palette}>
           {categoryPalette.map((c) => (
             <View key={c} style={styles.swatchCell}>
-              <View style={[styles.swatch, { backgroundColor: current.pastel(c) }]} />
+              <View style={[styles.swatch, { backgroundColor: current.tone(c).fill }]} />
             </View>
           ))}
         </View>

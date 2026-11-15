@@ -288,17 +288,18 @@ function SectionTitle({ title, value, valueColor }: { title: string; value: stri
 }
 
 function Column({ emoji, value, detail, name, color, height, onPress }: { emoji: string; value: number; detail?: string; name: string; color: string; height: number; onPress?: () => void }) {
-  const { colors, pastel } = useTheme();
+  const { colors, tone } = useTheme();
   const styles = useStyles();
+  const t = tone(color);
   return (
     <Pressable style={styles.column} onPress={onPress} disabled={!onPress}>
-      <View style={[styles.bar, { height, backgroundColor: pastel(color) }]}>
+      <View style={[styles.bar, { height, backgroundColor: t.fill }]}>
         <AppText size={24}>{emoji}</AppText>
-        <AppText weight="bold" size={15} color={colors.ink}>
+        <AppText weight="bold" size={15} color={t.on}>
           {formatCompact(value)}
         </AppText>
         {detail && (
-          <AppText size={12} color={colors.inkMuted}>
+          <AppText size={12} color={t.onMuted}>
             {detail}
           </AppText>
         )}
@@ -311,9 +312,10 @@ function Column({ emoji, value, detail, name, color, height, onPress }: { emoji:
 }
 
 function AccountColumn({ account: a, scale }: { account: ValuedAccount; scale: number }) {
-  const { colors, pastel } = useTheme();
+  const { colors, tone } = useTheme();
   const styles = useStyles();
   const usage = creditUsage(a);
+  const t = tone(a.color);
   if (usage === null || !a.credit_limit) {
     return <Column emoji={a.emoji} value={worth(a)} name={a.name} color={a.color} height={barHeight(worth(a), scale)} onPress={() => openAccount(a)} />;
   }
@@ -322,12 +324,12 @@ function AccountColumn({ account: a, scale }: { account: ValuedAccount; scale: n
   return (
     <Pressable style={styles.column} onPress={() => openAccount(a)}>
       <View style={[styles.outline, { height: barHeight(a.credit_limit, scale) }]}>
-        <View style={[styles.bar, styles.creditFill, { height: Math.min(barHeight(a.balance, scale), barHeight(a.credit_limit, scale)), backgroundColor: pastel(a.color) }]}>
+        <View style={[styles.bar, styles.creditFill, { height: Math.min(barHeight(a.balance, scale), barHeight(a.credit_limit, scale)), backgroundColor: t.fill }]}>
           <AppText size={24}>{a.emoji}</AppText>
-          <AppText weight="bold" size={15} color={colors.ink}>
+          <AppText weight="bold" size={15} color={t.on}>
             {formatCompact(a.balance)}
           </AppText>
-          <AppText size={12} color={colors.inkMuted}>
+          <AppText size={12} color={t.onMuted}>
             {usage}%
           </AppText>
         </View>
@@ -363,7 +365,7 @@ function LiabilitiesColumn({ accounts, debt, scale }: { accounts: ValuedAccount[
 }
 
 function GroupBlock({ section: s, color }: { section: GroupSection<ValuedAccount>; color: string }) {
-  const { colors, pastel } = useTheme();
+  const { colors, tone } = useTheme();
   const styles = useStyles();
   const editable = s.id !== null && !s.system;
   return (
@@ -373,7 +375,7 @@ function GroupBlock({ section: s, color }: { section: GroupSection<ValuedAccount
         disabled={!editable}
         onPress={() => router.push({ pathname: '/account-group', params: { id: s.id ?? '' } })}
       >
-        <View style={[styles.groupBubble, { backgroundColor: pastel(color) }]}>
+        <View style={[styles.groupBubble, { backgroundColor: tone(color).fill }]}>
           <AppText size={16}>{s.emoji || '🗂️'}</AppText>
         </View>
         <View style={styles.flex}>
@@ -410,14 +412,14 @@ function GroupBlock({ section: s, color }: { section: GroupSection<ValuedAccount
 }
 
 function AccountRow({ account: a, caption, chip }: { account: ValuedAccount; caption: string; chip?: string }) {
-  const { colors, pastel } = useTheme();
+  const { colors, tone } = useTheme();
   const styles = useStyles();
   const usage = creditUsage(a);
   const debt = isLiability(a);
   const foreign = a.base_balance !== null ? foreignCaption(a) : null;
   return (
     <Pressable style={({ pressed }) => [styles.row, pressed && styles.pressed]} onPress={() => openAccount(a)} accessibilityRole="button">
-      <View style={[styles.bubble, { backgroundColor: pastel(a.color) }]}>
+      <View style={[styles.bubble, { backgroundColor: tone(a.color).fill }]}>
         <AppText size={20}>{a.emoji}</AppText>
       </View>
       <View style={styles.rowTexts}>

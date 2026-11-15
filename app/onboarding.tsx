@@ -45,7 +45,7 @@ const PREVIEW_COLORS = [10, 1, 4, 3].map((i) => categoryPalette[i]);
  */
 export default function OnboardingScreen() {
   const styles = useStyles();
-  const { colors, accent, accentSoft, pastel } = useTheme();
+  const { colors, accent, accentSoft, tone } = useTheme();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<Params>();
@@ -213,7 +213,7 @@ export default function OnboardingScreen() {
                 )}
                 <View style={styles.previewBars}>
                   {[0.9, 0.65, 0.45, 0.3].map((h, i) => (
-                    <View key={i} style={[styles.previewBar, { height: 110 * h, backgroundColor: pastel(PREVIEW_COLORS[i]) }]} />
+                    <View key={i} style={[styles.previewBar, { height: 110 * h, backgroundColor: tone(PREVIEW_COLORS[i]).fill }]} />
                   ))}
                 </View>
               </View>

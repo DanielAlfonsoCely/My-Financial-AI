@@ -97,7 +97,7 @@ const useStyles = makeStyles((colors) => ({
   menu: {
     position: 'absolute',
     width: MENU_WIDTH,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.elevated,
     borderRadius: radius.lg,
     paddingVertical: 6,
     elevation: 12,

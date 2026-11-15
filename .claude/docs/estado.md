@@ -32,8 +32,9 @@ Actualizar al cerrar cada tarea: qué se hizo, en qué rama/PR y qué quedó pen
   - **Tema oscuro:** Apariencia → Oscuro, y luego Sistema cambiando el modo del celular con la app abierta.
     Recorrer inicio, panel de cuentas, hoja de movimiento, calendario, voz, chat, Configuración, inversiones y la
     bienvenida: que nada quede blanco ni con texto ilegible. El bloqueo con PIN sigue al celular, no a Apariencia.
-    Las cifras dentro de las barras (inicio y cuentas) deben verse oscuras sobre el pastel, y el texto no debe
-    "brillar".
+    En oscuro las barras de categorías y cuentas son de un tono profundo con la cifra en el pastel de la
+    categoría (no bloques claros), el texto no debe "brillar", y las hojas y menús se ven un paso más claros
+    que el fondo.
 - **Mandar un reporte real exportado de XTB** (xStation → Historial de cuenta → Exportar) para escribir el
   importador: es lo único que falta del bloque D.
 - **Bloque D en el A34** (exportar un respaldo JSON antes):
@@ -63,6 +64,32 @@ Actualizar al cerrar cada tarea: qué se hizo, en qué rama/PR y qué quedó pen
   - "Borrar datos de prueba" y confirmar que todo vuelve a como estaba.
 
 ## Bitácora
+
+### 2026-11-14 · Tema oscuro según las guías oficiales, rama `bloque-a-identidad`
+
+Daniel pidió investigar a fondo las buenas prácticas de claro/oscuro. Fuentes leídas (oficiales):
+[Material Design · Dark theme](https://m2.material.io/design/color/dark-theme.html),
+[Material 3 · Color roles](https://m3.material.io/styles/color/roles), el código de referencia de Material 3
+(`material-color-utilities`, `color_spec_2025.ts`) y [Apple HIG · Dark Mode](https://developer.apple.com/design/human-interface-guidelines/dark-mode).
+
+Lo que dicen y cómo quedó:
+- **Fondo gris oscuro, no negro** (Material: `#121212`, blanco sobre él ≥ 15,8:1). Fondo `#131218` (un toque lila).
+- **Más arriba = más claro** (Material: velo blanco 5 % a 1 dp … 12 % a 8 dp; Apple: fondo "elevated" en hojas y
+  popovers). Tokens nuevos: `sheet` (+3 %, hojas), `surface` (+5 %, tarjetas), `elevated` (+12 %, menús y avisos).
+  `chip`, `border` y `handle` en oscuro son blanco translúcido (8 %, 12 %, 24 %) para verse bien en cualquier capa.
+- **Texto sin blanco puro:** 87 % / 60 % / 38 % de blanco (alto, medio, deshabilitado): `#E1DEE8`, `#A19DAD`, `#6C6977`.
+- **Colores desaturados:** gasto e ingreso = el color claro con 40 % de blanco encima, como Material saca su rojo de
+  error oscuro (`#B00020` → `#CF6679`): gasto `#DA889C`, ingreso `#79B2A4`.
+- **Nada de colores claros en superficies grandes** (Material: "emiten demasiado brillo"). En oscuro cada categoría
+  es un contenedor profundo de su mismo tono con el pastel como color del texto, igual que los *containers* de
+  Material 3 (relleno ≈ tono 30, texto ≈ tono 90): `categoryTone()` / `useTheme().tone(color)` → `{ fill, on,
+  onMuted }`. En claro sigue el pastel con tinta oscura. En la BD se sigue guardando el pastel.
+- **Color de la app:** el pastel lila/azul se queda igual en oscuro (Material 3 usa el tono 80 como *primary* en
+  oscuro) con tinta oscura encima, solo en cosas pequeñas. Se quitó el apagado del 16 % de la versión anterior.
+- **Contraste:** Apple pide mínimo 4,5:1 y 7:1 para texto pequeño con colores propios. `theme.test.ts` lo comprueba:
+  texto ≥ 7, secundario, gasto, ingreso y color de la app ≥ 4,5 en todas las capas; cifra sobre cada categoría ≥ 7.
+- Apple recomienda **no** tener un selector de tema propio en la app; se deja porque Daniel lo pidió, con "Sistema"
+  por defecto.
 
 ### 2026-11-14 · Ajustes del tema oscuro, rama `bloque-a-identidad`
 

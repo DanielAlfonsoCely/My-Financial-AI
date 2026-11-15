@@ -39,7 +39,7 @@ function heightFor(value: number, max: number): number {
  * past the outline and the outline is drawn inside the fill, in red.
  */
 export function CategoryBars({ items, selectedId, onSelect, onLongPress }: Props) {
-  const { colors, pastel } = useTheme();
+  const { colors, tone } = useTheme();
   const styles = useStyles();
   const max = Math.max(...items.map((i) => Math.max(i.total, i.budget ?? 0)), 1);
   const hasSelection = selectedId !== undefined;
@@ -55,15 +55,17 @@ export function CategoryBars({ items, selectedId, onSelect, onLongPress }: Props
         const over = budget > 0 && item.total > budget;
         const percent = budget > 0 ? Math.round((item.total / budget) * 100) : null;
         const inline = fill < INLINE_BELOW && percent === null;
+        const t = tone(item.color);
+        const empty = item.total === 0;
 
         const label = (
           <View style={[styles.label, inline && styles.labelInline]}>
             <AppText size={inline ? 16 : 24}>{item.emoji}</AppText>
-            <AppText weight="bold" size={inline ? 14 : 15} color={item.total === 0 ? colors.text : colors.ink}>
+            <AppText weight="bold" size={inline ? 14 : 15} color={empty ? colors.text : t.on}>
               {formatCompact(item.total)}
             </AppText>
             {percent !== null && (
-              <AppText weight="semibold" size={12} color={item.total === 0 ? colors.textMuted : colors.inkMuted}>
+              <AppText weight="semibold" size={12} color={empty ? colors.textMuted : t.onMuted}>
                 {percent}%
               </AppText>
             )}
@@ -87,10 +89,10 @@ export function CategoryBars({ items, selectedId, onSelect, onLongPress }: Props
             <View
               style={[
                 styles.fill,
-                { height: Math.max(fill, percent !== null ? MIN_HEIGHT : 0), backgroundColor: item.total === 0 ? colors.chip : pastel(item.color) },
+                { height: Math.max(fill, percent !== null ? MIN_HEIGHT : 0), backgroundColor: empty ? colors.chip : t.fill },
               ]}
             >
-              {over && <View style={[styles.outline, styles.outlineOver, { height: outline }]} />}
+              {over && <View style={[styles.outline, { borderColor: t.onMuted, height: outline }]} />}
               {label}
             </View>
           </Pressable>
@@ -148,10 +150,6 @@ const useStyles = makeStyles((colors) => ({
     borderWidth: 1.5,
     borderStyle: 'dashed',
     borderColor: colors.textFaint,
-  },
-  outlineOver: {
-    // v2 (TikTok/12): over budget the dashed line is dark and sits on the edges of the fill.
-    borderColor: 'rgba(29,27,38,0.45)',
   },
   label: {
     alignItems: 'center',

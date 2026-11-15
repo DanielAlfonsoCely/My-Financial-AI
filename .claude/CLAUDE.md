@@ -173,9 +173,11 @@ src/theme.ts           Paletas clara y oscura, color de la app, paleta pastel de
   `src/lib/confirm.ts` en vez de `Alert.alert` (errores con `showToast`), `Toggle` en vez de `Switch`.
 - **Tema claro / oscuro / sistema** y color de la app vienen de `useTheme()` (`ThemeProvider`). Estilos con colores:
   `const useStyles = makeStyles((colors) => ({ ... }))` y `const styles = useStyles()`; nunca un `colors` estático.
-  Texto sobre el color de la app o un pastel de categoría: `colors.ink` (secundario `colors.inkMuted`). Sobre un
-  relleno `text`/gasto/ingreso: `colors.onText`. Un pastel de categoría o cuenta se pinta con `pastel(color)` de
-  `useTheme()` (en oscuro sale un poco más apagado). Texto oscuro nunca blanco puro.
+  Texto sobre el color de la app: `colors.ink` (secundario `colors.inkMuted`). Sobre un relleno `text`/gasto/ingreso:
+  `colors.onText`. Un color de categoría o cuenta se pinta con `tone(color)` de `useTheme()` → `{ fill, on, onMuted }`
+  (en claro el pastel con tinta; en oscuro un relleno profundo con el pastel como texto). Capas: `background`,
+  `sheet` (hojas), `surface` (tarjetas), `elevated` (menús, avisos). Tema oscuro según Material y Apple HIG
+  (detalle y fuentes en `docs/estado.md`, 14 nov).
 - **Sin hora en los movimientos:** solo el día. La hora de registro (`created_at`) se ve únicamente en el desplegable
   "Más información". (En compras de bolsa sí va día y hora de la orden.)
 - Pantalla nueva **Apariencia**: tema y color de la app.
