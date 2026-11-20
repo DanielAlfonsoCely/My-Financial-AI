@@ -41,6 +41,12 @@
       "expo-audio",
       "expo-asset",
       "expo-status-bar"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "e8d049f1-2150-40db-98bf-7facf1338577"
+      }
+    },
+    "owner": "danielcely23"
   }
 }

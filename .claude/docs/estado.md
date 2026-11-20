@@ -73,6 +73,9 @@ Actualizar al cerrar cada tarea: qué se hizo, en qué rama/PR y qué quedó pen
 
 ## Bitácora
 
+- **2026-11-19:** APK de prueba generado desde `arreglos-prueba-a34` (943814b) con EAS Build, perfil `preview`
+  (`eas.json`), proyecto `@danielcely23/my-financial-ai`, keystore remoto en Expo.
+
 ### 2026-11-15 · Arreglos de la primera prueba en el A34, rama `arreglos-prueba-a34`
 
 Los 10 puntos que mandó Daniel:
